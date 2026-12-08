@@ -10,7 +10,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Rect
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +25,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
@@ -82,7 +85,7 @@ import kotlin.math.sqrt
  */
 class MainActivity : Activity() {
 
-    private enum class Method { CLASSICAL, MATH, DEFOCUS, AI, AI_DEFOCUS, AI_SHARPEN }
+    private enum class Method { ENHANCE, CLASSICAL, MATH, DEFOCUS, AI, AI_DEFOCUS, AI_SHARPEN }
 
     private var original: Bitmap? = null
     private var previewSource: Bitmap? = null
@@ -99,7 +102,7 @@ class MainActivity : Activity() {
         val radiusPart = if (chosen == Method.DEFOCUS) blurRadius else 0.0
         return "${chosen.name}|$strength|$radiusPart|$srcId"
     }
-    private var method: Method = Method.CLASSICAL
+    private var method: Method = Method.ENHANCE
     private var compareOn: Boolean = false
 
     private lateinit var preview: ImageView
@@ -118,12 +121,23 @@ class MainActivity : Activity() {
     private lateinit var slider: SeekBar
     private lateinit var radiusLabel: TextView
     private lateinit var radiusSlider: SeekBar
+    private lateinit var scaleLabel: TextView
+    private lateinit var progressBar: ProgressBar
+    private lateinit var cancelButton: Button
 
     private var blurRadius: Double = 5.0
+
+    /** Advanced override for the Enhance downscale step:
+     *  null means Auto (sharpness check decides). */
+    private var scaleOverride: Double? = null
+
+    @Volatile
+    private var cancelRequested: Boolean = false
 
     private val pickCode = 42
     private val aiModelAsset = "nafnet_gopro_width32_fp16.onnx"
     private val defocusModelAsset = "restormer_defocus_fp16.onnx"
+    private val esrganAsset = "realesr_general_x4v3.onnx"
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -149,6 +163,11 @@ class MainActivity : Activity() {
     }
 
     private val descriptions = mapOf(
+        Method.ENHANCE to "Main mode, fully automatic: a sharpness check picks " +
+            "the working scale (50%, or 35% for very soft photos), Real-ESRGAN " +
+            "x4 rebuilds detail, and the result is resized back to the exact " +
+            "original size. Best first try for soft photos. Offline, slow on " +
+            "big photos.",
         Method.CLASSICAL to "Fast detail boost for slight softness. " +
             "Sharpening, not true deblurring.",
         Method.MATH to "Pure calculation, Gaussian kernel. For mild softness. " +
@@ -192,6 +211,14 @@ class MainActivity : Activity() {
         slider = findViewById(R.id.strengthSlider)
         radiusLabel = findViewById(R.id.radiusLabel)
         radiusSlider = findViewById(R.id.radiusSlider)
+        scaleLabel = findViewById(R.id.scaleLabel)
+        progressBar = findViewById(R.id.progressBar)
+        cancelButton = findViewById(R.id.cancelButton)
+        cancelButton.setOnClickListener {
+            cancelRequested = true
+            jobGen++
+            setStatus("Cancelling...")
+        }
 
         findViewById<Button>(R.id.pickButton).setOnClickListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -209,16 +236,28 @@ class MainActivity : Activity() {
                 R.id.methodAi -> Method.AI
                 R.id.methodAiDefocus -> Method.AI_DEFOCUS
                 R.id.methodAiSharpen -> Method.AI_SHARPEN
-                else -> Method.CLASSICAL
+                R.id.methodClassical -> Method.CLASSICAL
+                else -> Method.ENHANCE
             }
             methodDesc.text = descriptions[method]
             val radiusVis = if (method == Method.DEFOCUS) View.VISIBLE else View.GONE
             radiusLabel.visibility = radiusVis
             radiusSlider.visibility = radiusVis
+            val scaleVis = if (method == Method.ENHANCE) View.VISIBLE else View.GONE
+            scaleLabel.visibility = scaleVis
+            findViewById<RadioGroup>(R.id.scaleGroup).visibility = scaleVis
             if (previewSource != null && method == Method.CLASSICAL) processPreview()
             if (previewSource != null && method == Method.DEFOCUS) processPreview(fast = true)
         }
-        methodDesc.text = descriptions[Method.CLASSICAL]
+        methodDesc.text = descriptions[Method.ENHANCE]
+
+        findViewById<RadioGroup>(R.id.scaleGroup).setOnCheckedChangeListener { _, checkedId ->
+            scaleOverride = when (checkedId) {
+                R.id.scale50 -> 0.5
+                R.id.scale35 -> 0.35
+                else -> null
+            }
+        }
 
         radiusSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -303,11 +342,19 @@ class MainActivity : Activity() {
             }
             setStatus("Processing full resolution...")
             saveButton.isEnabled = false
+            cancelRequested = false
+            val tiledSave = chosen == Method.ENHANCE || chosen == Method.AI ||
+                chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN
+            if (tiledSave) showProgress(true)
             executor.execute {
-                val out = runMethod(src, chosen, strength, fullRes = true) { text ->
+                val out = runMethod(
+                    src, chosen, strength, fullRes = true,
+                    onProgress = { d, t -> reportProgress(d, t) }
+                ) { text ->
                     mainHandler.post { setStatus(text) }
                 }
                 mainHandler.post {
+                    if (tiledSave) showProgress(false)
                     if (!destroyed) {
                         if (out != null) {
                             saveBitmap(out)
@@ -340,9 +387,25 @@ class MainActivity : Activity() {
         setStatus("Loading image...")
         executor.execute {
             val bmp = try {
-                contentResolver.openInputStream(uri)?.use { stream ->
+                val raw = contentResolver.openInputStream(uri)?.use { stream ->
                     BitmapFactory.decodeStream(stream)
                 }
+                // BitmapFactory ignores EXIF orientation, which
+                // made rotated photos display and save sideways.
+                // Read the tag from a second stream and bake the
+                // rotation into the pixels; saved JPEGs then need
+                // no orientation tag of their own.
+                val orientation = try {
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        ExifInterface(stream).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
+                    } ?: ExifInterface.ORIENTATION_NORMAL
+                } catch (e: Exception) {
+                    ExifInterface.ORIENTATION_NORMAL
+                }
+                if (raw != null) applyOrientation(raw, orientation) else null
             } catch (e: Exception) {
                 null
             }
@@ -374,6 +437,43 @@ class MainActivity : Activity() {
         statusLabel.text = text
     }
 
+    /** Applies an EXIF orientation to the pixels themselves. */
+    private fun applyOrientation(bmp: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+            else -> return bmp
+        }
+        return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
+    }
+
+    private fun showProgress(show: Boolean) {
+        val vis = if (show) View.VISIBLE else View.GONE
+        progressBar.visibility = vis
+        cancelButton.visibility = vis
+        if (show) progressBar.progress = 0
+    }
+
+    private fun reportProgress(done: Int, total: Int) {
+        mainHandler.post {
+            if (!destroyed && total > 0) {
+                progressBar.progress = done * 100 / total
+            }
+        }
+    }
+
     private fun schedulePreview(fast: Boolean = false) {
         pendingPreview?.let { mainHandler.removeCallbacks(it) }
         val task = Runnable { processPreview(fast) }
@@ -386,12 +486,24 @@ class MainActivity : Activity() {
         val strength = slider.progress / 100.0
         val chosen = method
         val gen = ++jobGen
+        cancelRequested = false
         setStatus("Processing...")
+        val tiled = chosen == Method.ENHANCE || chosen == Method.AI ||
+            chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN
+        if (tiled) showProgress(true)
         executor.execute {
-            val out = runMethod(src, chosen, strength, fullRes = false, fast = fast) { text ->
+            val out = runMethod(
+                src, chosen, strength, fullRes = false, fast = fast,
+                onProgress = { d, t -> if (gen == jobGen) reportProgress(d, t) }
+            ) { text ->
                 if (gen == jobGen) mainHandler.post { setStatus(text) }
             }
             mainHandler.post {
+                if (tiled) showProgress(false)
+                if (cancelRequested) {
+                    setStatus("Cancelled")
+                    return@post
+                }
                 if (gen != jobGen) return@post // superseded by a newer job
                 if (out != null) {
                     lastResult = out
@@ -418,9 +530,11 @@ class MainActivity : Activity() {
         strength: Double,
         fullRes: Boolean,
         fast: Boolean = false,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
         onStatus: (String) -> Unit
     ): Bitmap? {
         return when (chosen) {
+            Method.ENHANCE -> runEnhance(src, onStatus, onProgress)
             Method.CLASSICAL -> pipeline(src, strength)
             Method.MATH -> pipelineMath(src, strength, onStatus)
             Method.DEFOCUS -> pipelineDefocus(src, blurRadius, strength, onStatus, fast)
@@ -428,22 +542,82 @@ class MainActivity : Activity() {
                 val capped = if (fullRes) downscale(src, AI_MAX) else src
                 runAiModel(capped, aiModelAsset, 384, 32) { done, total ->
                     onStatus("AI deblur: tile $done of $total")
+                    onProgress(done, total)
                 }
             }
             Method.AI_DEFOCUS -> {
                 val capped = downscale(src, DEFOCUS_AI_MAX)
                 runAiModel(capped, defocusModelAsset, 256, 16) { done, total ->
                     onStatus("AI defocus: tile $done of $total")
+                    onProgress(done, total)
                 }
             }
             Method.AI_SHARPEN -> {
                 val capped = if (fullRes) downscale(src, AI_MAX) else src
                 val ai = runAiModel(capped, aiModelAsset, 384, 32) { done, total ->
                     onStatus("AI deblur: tile $done of $total")
+                    onProgress(done, total)
                 } ?: return null
                 pipeline(ai, strength * 0.5)
             }
         }
+    }
+
+    /** Sharpness check for the Enhance scale choice: gradient
+     *  energy ratio between the image and a lightly reblurred
+     *  copy. A sharp photo keeps a high ratio (1.44 measured);
+     *  heavy blur collapses it (1.03 to 1.06 measured from disk
+     *  radius 4 up). At or below 1.04 the photo counts as very
+     *  soft and the Enhance pipeline works at 35% instead of
+     *  50%, which measured equal or better on heavy blur. */
+    private fun sharpnessRatio(bmp: Bitmap): Double {
+        val w = bmp.width
+        val h = bmp.height
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        val y = FloatArray(w * h) { i ->
+            (0.299f * Color.red(px[i]) + 0.587f * Color.green(px[i]) +
+                0.114f * Color.blue(px[i])) / 255.0f
+        }
+        val e0 = gradEnergy(y, w, h)
+        val e1 = gradEnergy(gaussBlurSep(y, w, h, 1.2), w, h)
+        return e0 / max(e1, 1e-9)
+    }
+
+    /** The main automatic mode: downscale a working copy (50%,
+     *  or 35% for very soft photos, or the Advanced override),
+     *  run Real-ESRGAN x4 on it in blended tiles, resize the
+     *  result back to exactly the source dimensions. Everything
+     *  happens in memory; no temporary files exist to delete.
+     *  A memory guard lowers the scale when the x4 output would
+     *  exceed 3072 px on a side. */
+    private fun runEnhance(
+        src: Bitmap,
+        onStatus: (String) -> Unit,
+        onProgress: (Int, Int) -> Unit
+    ): Bitmap? {
+        var scale = scaleOverride
+        if (scale == null) {
+            onStatus("Enhance: sharpness check")
+            scale = if (sharpnessRatio(src) <= 1.04) 0.35 else 0.5
+        }
+        var s = scale
+        while (max(src.width, src.height) * s * 4 > 3072 && s > 0.1) {
+            s *= 0.8
+        }
+        onStatus("Enhance: working at ${(s * 100).toInt()}%")
+        val small = Bitmap.createScaledBitmap(
+            src,
+            max(8, (src.width * s).toInt()),
+            max(8, (src.height * s).toInt()),
+            true
+        )
+        val sr = runSrModel(small, esrganAsset, 256, 32) { done, total ->
+            onStatus("Enhance: tile $done of $total")
+            onProgress(done, total)
+        } ?: return null
+        onStatus("Enhance: resizing back to ${src.width} x ${src.height}")
+        return Bitmap.createScaledBitmap(sr, src.width, src.height, true)
     }
 
     private fun downscale(bmp: Bitmap, maxSide: Int): Bitmap {
@@ -852,6 +1026,7 @@ class MainActivity : Activity() {
 
         for (ty in ys) {
             for (tx in xs) {
+                if (cancelRequested) return null
                 val tileBmp = Bitmap.createBitmap(padded, tx, ty, tile, tile)
                 tileBmp.getPixels(tilePx, 0, tile, 0, 0, tile, tile)
                 for (i in tilePx.indices) {
@@ -904,6 +1079,100 @@ class MainActivity : Activity() {
         }
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         out.setPixels(outPx, 0, src.width, 0, 0, src.width, src.height)
+        return out
+    }
+
+    /** Real-ESRGAN x4 lane: same tiling and blending as the
+     *  same-size model lane, but each input tile produces a 4x
+     *  output tile, blended in output space. Returns a bitmap
+     *  exactly 4x the source in both dimensions. */
+    private fun runSrModel(
+        src: Bitmap,
+        asset: String,
+        tile: Int,
+        overlap: Int,
+        onProgress: (Int, Int) -> Unit
+    ): Bitmap? {
+        val session = ensureSession(asset) ?: return null
+        val env = ortEnv ?: return null
+        val padded = padToTile(src, tile)
+        val w = padded.width
+        val h = padded.height
+        val ow = w * 4
+        val oh = h * 4
+        val ot = tile * 4
+        val overlapOut = overlap * 4
+        val stride = tile - overlap
+        val xs = tileStarts(w, tile, stride)
+        val ys = tileStarts(h, tile, stride)
+        val total = xs.size * ys.size
+        var done = 0
+
+        val acc = FloatArray(ow * oh * 3)
+        val wsum = FloatArray(ow * oh)
+        val inputName = session.inputNames.iterator().next()
+        val tilePx = IntArray(tile * tile)
+        val inputData = FloatArray(3 * tile * tile)
+
+        for (ty in ys) {
+            for (tx in xs) {
+                if (cancelRequested) return null
+                val tileBmp = Bitmap.createBitmap(padded, tx, ty, tile, tile)
+                tileBmp.getPixels(tilePx, 0, tile, 0, 0, tile, tile)
+                for (i in tilePx.indices) {
+                    val p = tilePx[i]
+                    inputData[i] = Color.red(p) / 255.0f
+                    inputData[tile * tile + i] = Color.green(p) / 255.0f
+                    inputData[2 * tile * tile + i] = Color.blue(p) / 255.0f
+                }
+                val tensor = OnnxTensor.createTensor(
+                    env, FloatBuffer.wrap(inputData),
+                    longArrayOf(1, 3, tile.toLong(), tile.toLong())
+                )
+                val result = session.run(mapOf(inputName to tensor))
+                val outTensor = result[0] as OnnxTensor
+                val buf = outTensor.floatBuffer
+                val ox = tx * 4
+                val oy = ty * 4
+                val hasLeft = tx > 0
+                val hasRight = tx + tile < w
+                val hasTop = ty > 0
+                val hasBottom = ty + tile < h
+                for (yy in 0 until ot) {
+                    val wy = ramp(yy, hasTop, hasBottom, ot, overlapOut)
+                    for (xx in 0 until ot) {
+                        val weight = wy * ramp(xx, hasLeft, hasRight, ot, overlapOut)
+                        val srcIdx = yy * ot + xx
+                        val dstIdx = (oy + yy) * ow + (ox + xx)
+                        acc[dstIdx * 3] += weight * buf.get(srcIdx)
+                        acc[dstIdx * 3 + 1] += weight * buf.get(ot * ot + srcIdx)
+                        acc[dstIdx * 3 + 2] += weight * buf.get(2 * ot * ot + srcIdx)
+                        wsum[dstIdx] += weight
+                    }
+                }
+                result.close()
+                tensor.close()
+                tileBmp.recycle()
+                done++
+                onProgress(done, total)
+            }
+        }
+
+        val outW = src.width * 4
+        val outH = src.height * 4
+        val outPx = IntArray(outW * outH)
+        for (yy in 0 until outH) {
+            for (xx in 0 until outW) {
+                val idx = yy * ow + xx
+                val ws = max(wsum[idx], 1e-6f)
+                val r = clampF(acc[idx * 3] / ws * 255.0f, 0.0f, 255.0f).toInt()
+                val g = clampF(acc[idx * 3 + 1] / ws * 255.0f, 0.0f, 255.0f).toInt()
+                val b = clampF(acc[idx * 3 + 2] / ws * 255.0f, 0.0f, 255.0f).toInt()
+                outPx[yy * outW + xx] = Color.rgb(r, g, b)
+            }
+        }
+        val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        out.setPixels(outPx, 0, outW, 0, 0, outW, outH)
         return out
     }
 

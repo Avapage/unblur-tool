@@ -71,6 +71,24 @@ jobs:
           echo "ae6882ff7451551caf3b38c0c9a8483b737384c6e39d166f4a22a81eee78aec3  android/app/src/main/assets/restormer_defocus_fp16.onnx" | sha256sum -c -
           ls -la android/app/src/main/assets
 
+      # Real-ESRGAN general x4v3 (SRVGGNetCompact, BSD-3-Clause,
+      # upstream weights sha256 8dc7edb9...), FP32 ONNX export
+      # from the skillsafe-ai Hugging Face repo, stored on the
+      # models-v1 release like the Restormer file and verified
+      # against the exporter's documented sha256. Validated
+      # locally: the Enhance pipeline (downscale, x4, resize
+      # back) raised edge energy about 20x on a moderately
+      # defocused real photo.
+      - name: Fetch the Real-ESRGAN model into the app assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download models-v1 \
+            --pattern "realesr_general_x4v3.onnx" \
+            --dir android/app/src/main/assets
+          echo "a946f7a9397021b9b6b7e71df3d2821b04cc09ff244423b7ca79cb191ce4a00e  android/app/src/main/assets/realesr_general_x4v3.onnx" | sha256sum -c -
+          ls -la android/app/src/main/assets
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -104,6 +122,24 @@ jobs:
             standard Android debug key. It is meant for sideloading
             and testing, not for store distribution. No release
             keystore or signing secrets are used by this project.
+
+            v0.8.0: new main mode, Enhance (automatic). Pick a
+            photo, tap Enhance: a sharpness check picks the
+            working scale (50%, or 35% for very soft photos,
+            override under the scale options), Real-ESRGAN x4
+            (general x4v3, BSD-3-Clause, new in this version)
+            rebuilds detail in blended tiles, and the result is
+            resized back to the exact original size and saved
+            as a new file. Also in this version: EXIF orientation
+            is honoured (rotated photos no longer display and
+            save sideways, a real bug in earlier versions), a
+            progress bar and a cancel button for the model
+            lanes, and the NAFNet lane audited end to end (it
+            was correct; it is a motion blur model, which is why
+            it never changed defocused photos). All previous
+            methods remain under the same list. Still no INTERNET
+            permission, everything runs on the phone. App size
+            grows by about 5 MB for the new model.
 
             v0.7.0: defocus research round. Large blur testing
             (disk radius 14, 20, 26, the manual focus error

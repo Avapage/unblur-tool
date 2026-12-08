@@ -253,6 +253,32 @@ remaining ceiling is physical: frequencies at the disk zeros
 are absent from the file, and learned models can only fill in
 plausible detail there.
 
+Enhance mode addendum (v0.8.0): at the user's specification the
+main mode is now Real-ESRGAN x4 (general x4v3, SRVGGNetCompact,
+1.2M parameters, BSD-3-Clause; FP32 ONNX 4.9 MB, sha256
+a946f7a9..., an export of the official v0.2.5.0 weights whose
+own sha256 is 8dc7edb9...). The specified pipeline (downscale
+to 50% or 35%, x4, resize back to the original size) was
+validated on the usual test photo: at disk radius 6 the edge
+energy (Laplacian variance) rose about 20x (0.00002 to 0.00045)
+while PSNR stayed flat (26.72 to 26.28 at 50%, 26.87 at 35%),
+which is the expected signature of a GAN restorer: it
+synthesises plausible detail rather than recovering the exact
+original pixels. At radius 14 the same pipeline barely moved
+(0.00000 to 0.00003), so heavy defocus stays with the Restormer
+lane, and RealESRGAN x4plus (RRDBNet) is the named alternative
+if a heavier GAN is ever wanted, at about 64 MB and much slower
+on a phone CPU. The scale auto rule uses the gradient energy
+ratio against a 1.2 sigma reblur: sharp photo 1.44, radius 4
+1.06, radius 6 and up 1.03 and below; the very soft threshold
+sits at 1.04. The NAFNet lane was audited at the same time
+(session loading, planar RGB 0..1 input, blended tile write
+back, saved file equals the processed output) and is correct;
+its invisibility on the user's photos is a blur type mismatch,
+not a bug. One real bug was found and fixed in this version:
+EXIF orientation was ignored at load, so rotated photos
+displayed and saved sideways.
+
 Criterion status for the chosen model: (a) licence permits private
 local use, with the weights licence caveat recorded above; (b)
 weights are downloadable from the official repo links, although

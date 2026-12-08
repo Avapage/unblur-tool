@@ -72,6 +72,22 @@
         </LinearLayout>
     </LinearLayout>
 
+    <ProgressBar
+        android:id="@+id/progressBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="100"
+        android:progress="0"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/cancelButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cancel"
+        android:visibility="gone" />
+
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -95,10 +111,16 @@
                 android:orientation="vertical">
 
                 <RadioButton
-                    android:id="@+id/methodClassical"
+                    android:id="@+id/methodEnhance"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true"
+                    android:text="Enhance (automatic, Real-ESRGAN x4)" />
+
+                <RadioButton
+                    android:id="@+id/methodClassical"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:text="Classical sharpen (manual, fast)" />
 
                 <RadioButton
@@ -168,12 +190,44 @@
                 android:progress="6"
                 android:visibility="gone" />
 
+            <TextView
+                android:id="@+id/scaleLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Enhance scale (Advanced)" />
+
+            <RadioGroup
+                android:id="@+id/scaleGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/scaleAuto"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Auto" />
+
+                <RadioButton
+                    android:id="@+id/scale50"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="50%" />
+
+                <RadioButton
+                    android:id="@+id/scale35"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="35%" />
+            </RadioGroup>
+
             <Button
                 android:id="@+id/processButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:enabled="false"
-                android:text="Process with selected method" />
+                android:text="Enhance" />
 
             <Button
                 android:id="@+id/compareButton"
