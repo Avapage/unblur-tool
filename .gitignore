@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+tests/out/
+dist/*.apk
+.gradle/
+android/local.properties
+android/app/build/
+android/build/
+*.iml
+.idea/
