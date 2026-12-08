@@ -105,6 +105,19 @@ jobs:
             and testing, not for store distribution. No release
             keystore or signing secrets are used by this project.
 
+            v0.7.0: defocus research round. Large blur testing
+            (disk radius 14, 20, 26, the manual focus error
+            range) showed the disk calculation collapses there
+            while Restormer keeps gaining, and every stacking
+            trick on top of Restormer (second pass, flip
+            averaging, sharpening finish, residual disk pass)
+            scored at or below the single pass, so none shipped.
+            What shipped: the AI defocus lane now processes up
+            to 2048 px instead of 1024, so big photos keep more
+            of their surviving detail instead of being downscaled
+            before deblurring, and the manual defocus method is
+            labelled honestly as a mild to moderate blur tool.
+
             v0.6.2: Save no longer reprocesses. When the current
             method and settings match the last Process run, Save
             writes that processed result directly instead of

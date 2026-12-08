@@ -232,6 +232,27 @@ with no settings, at about 80 to 90 seconds per 512 px frame
 on the throttled build sandbox CPU. It ships as the AI defocus
 method, tiled at 256, capped at 1024 px.
 
+Large blur follow-up (v0.7.0): the user's photo is their own,
+blurred by a manual focus error in pro mode (focus left at the
+infinity end of the slider), so large uniform disk blur was
+tested at radius 14, 20 and 26 on the same photo. The disk
+calculation collapses there (radius 14: 23.41 to 23.97, radius
+20: 22.10 to 22.18, radius 26: no gain), because a large disk
+transfer function has so many zeros that most frequency bands
+carry no signal to invert. Restormer degrades gracefully and
+wins at every large radius (25.03, 23.61, 21.98). Stacking on
+Restormer was measured and rejected: second pass 24.46 and
+23.37 (worse), flip averaged TTA 25.20 and 23.52 (noise level,
+triple cost), sharpening finish 24.06 and 23.23 (worse),
+residual disk pass 24.83 and 23.64 (noise level). Model
+swapping is also not the lever: on DPDD the field spans
+Restormer 25.98 to 26.32 combined PSNR. The one shipped change
+is headroom: the AI defocus lane cap rose from 1024 to 2048 px
+so large photos are not downscaled before deblurring. The
+remaining ceiling is physical: frequencies at the disk zeros
+are absent from the file, and learned models can only fill in
+plausible detail there.
+
 Criterion status for the chosen model: (a) licence permits private
 local use, with the weights licence caveat recorded above; (b)
 weights are downloadable from the official repo links, although

@@ -63,7 +63,13 @@ import kotlin.math.sqrt
  *    fetched by the workflow from the repo's models-v1 release
  *    (sha256 pinned). No settings, it infers the blur: matched
  *    the perfect radius disk result in tests (radius 6: 26.72
- *    to 28.78). Slow, capped at 1024 px, tiled at 256.
+ *    to 28.78), and at large radii (14 to 26, manual focus
+ *    error territory) it is the only lane that still gains,
+ *    because the disk calculation collapses there. Stacking
+ *    tricks were measured and rejected: a second Restormer
+ *    pass, flip averaged runs, a sharpening finish and a
+ *    residual disk pass all scored at or below the single
+ *    pass. Slow, capped at 2048 px, tiled at 256.
  * 6. AI_SHARPEN: AI pass, then a light classical pass.
  *
  * Preview shows a before and after comparison: a split view
@@ -137,7 +143,7 @@ class MainActivity : Activity() {
         private const val FULL_MAX = 2048
         private const val PREVIEW_MAX = 1024
         private const val AI_MAX = 1280
-        private const val DEFOCUS_AI_MAX = 1024
+        private const val DEFOCUS_AI_MAX = 2048
         private const val MATH_MAX = 1024
         private const val DEBOUNCE_MS = 180L
     }
@@ -148,11 +154,13 @@ class MainActivity : Activity() {
         Method.MATH to "Pure calculation, Gaussian kernel. For mild softness. " +
             "Strength 2 or higher runs a second pass.",
         Method.DEFOCUS to "Pure calculation with the true defocus disk kernel. " +
-            "Drag the radius slider until the edges snap, then Process.",
+            "Best for mild to moderate blur (radius up to about 10). Drag the " +
+            "radius slider until the edges snap, then Process.",
         Method.AI to "NAFNet, for motion blur smeared one way (camera shake). " +
             "Offline, up to 1280 px, slow.",
         Method.AI_DEFOCUS to "Restormer, trained on real out of focus photos. " +
-            "One tap, no settings. Offline, up to 1024 px, slow.",
+            "One tap, no settings. Strongest lane at every blur size tested. " +
+            "Offline, up to 2048 px, slow.",
         Method.AI_SHARPEN to "NAFNet pass plus a light sharpen. Slowest."
     )
 
