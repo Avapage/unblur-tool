@@ -36,27 +36,35 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Single activity deblur tool, v4 (0.4.0).
+ * Single activity deblur tool, v6 (0.6.0).
  *
- * Four methods, chosen by the user in the radio group, each with a
+ * Six methods, chosen by the user in the radio group, each with a
  * short description under the group:
  *
  * 1. CLASSICAL (manual enhancement): multi scale detail boost on
  *    luminance. Fast, but it is sharpening, not true deblurring.
- * 2. MATH (manual method, pure calculation): true deconvolution.
- *    Blind blur sigma estimation (reblur gradient ratio), Immerkaer
- *    noise estimation, Wiener deconvolution in the frequency
- *    domain (own radix-2 FFT), then Richardson-Lucy iterations.
- *    The correction is applied through an edge mask so smooth
- *    areas are not ringed. Validated in the build sandbox on a
- *    real photo: Gaussian blur 2.5 went PSNR 27.60 to 28.61,
- *    Gaussian 1.5 went 30.18 to 31.49 (unmasked deconvolution
- *    scored below the blurred input, which is why the mask and
- *    the damping are there).
- * 3. AI: NAFNet GoPro width32 through ONNX Runtime, weights
+ * 2. MATH (manual method, pure calculation): true deconvolution
+ *    with a Gaussian kernel. Blind blur sigma estimation (reblur
+ *    gradient ratio), Immerkaer noise estimation, Wiener
+ *    deconvolution in the frequency domain (own radix-2 FFT),
+ *    then Richardson-Lucy iterations, applied through an edge
+ *    mask so smooth areas are not ringed.
+ * 3. DEFOCUS (manual method, pure calculation): same engine with
+ *    the true defocus kernel, a disk. Out of focus blur is a
+ *    disk, and the Gaussian method gains nothing on it (measured
+ *    at disk radius 6 and 8), while the disk inverts it when the
+ *    radius is right (radius 6: 26.72 to 28.96 PSNR). The radius
+ *    slider has a fast Wiener-only preview for dialling in.
+ * 4. AI: NAFNet GoPro width32 through ONNX Runtime, weights
  *    bundled by the release workflow (sha256 pinned). Best for
  *    motion blur: verified 23.65 to 30.01 PSNR on a real photo.
- * 4. AI_SHARPEN: AI pass, then a light classical pass.
+ * 5. AI_DEFOCUS: Restormer single image defocus (DPDD) through
+ *    ONNX Runtime, FP16 weights converted for this project and
+ *    fetched by the workflow from the repo's models-v1 release
+ *    (sha256 pinned). No settings, it infers the blur: matched
+ *    the perfect radius disk result in tests (radius 6: 26.72
+ *    to 28.78). Slow, capped at 1024 px, tiled at 256.
+ * 6. AI_SHARPEN: AI pass, then a light classical pass.
  *
  * Preview shows a before and after comparison: a split view
  * (BEFORE | AFTER) toggled by the compare button, and holding a
@@ -68,7 +76,7 @@ import kotlin.math.sqrt
  */
 class MainActivity : Activity() {
 
-    private enum class Method { CLASSICAL, MATH, AI, AI_SHARPEN }
+    private enum class Method { CLASSICAL, MATH, DEFOCUS, AI, AI_DEFOCUS, AI_SHARPEN }
 
     private var original: Bitmap? = null
     private var previewSource: Bitmap? = null
@@ -88,9 +96,14 @@ class MainActivity : Activity() {
     private lateinit var processButton: Button
     private lateinit var compareButton: Button
     private lateinit var slider: SeekBar
+    private lateinit var radiusLabel: TextView
+    private lateinit var radiusSlider: SeekBar
+
+    private var blurRadius: Double = 5.0
 
     private val pickCode = 42
     private val aiModelAsset = "nafnet_gopro_width32_fp16.onnx"
+    private val defocusModelAsset = "restormer_defocus_fp16.onnx"
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -104,16 +117,15 @@ class MainActivity : Activity() {
     private var pendingPreview: Runnable? = null
 
     private var ortEnv: OrtEnvironment? = null
-    private var ortSession: OrtSession? = null
+    private val ortSessions = HashMap<String, OrtSession>()
 
     companion object {
         private const val FULL_MAX = 2048
         private const val PREVIEW_MAX = 1024
         private const val AI_MAX = 1280
+        private const val DEFOCUS_AI_MAX = 1024
         private const val MATH_MAX = 1024
         private const val DEBOUNCE_MS = 180L
-        private const val TILE = 384
-        private const val OVERLAP = 32
     }
 
     private val descriptions = mapOf(
@@ -126,11 +138,24 @@ class MainActivity : Activity() {
             "deconvolution and Richardson-Lucy iterations, applied at edges only " +
             "so smooth areas stay clean. Strength 2 or higher runs a second deep " +
             "pass. Up to 1024 px, takes some seconds.",
+        Method.DEFOCUS to "Defocus fix (manual, disk calculation): an out of focus " +
+            "lens blurs with a disk, not a Gaussian, and the Gaussian method above " +
+            "cannot invert a disk (measured: it gains nothing at strong defocus). " +
+            "This method deconvolves with the true disk kernel. Drag the blur " +
+            "radius slider until the edges snap sharp, then Process runs the full " +
+            "Wiener plus Richardson-Lucy version. The right radius matters: " +
+            "within about 1 of the true value works, far off does not.",
         Method.AI to "AI deblur (NAFNet): a neural network trained on real motion " +
             "blur. For blur that is smeared or streaked in one direction, like a " +
             "shaky hand or a moving subject. Runs 100% offline on this phone, " +
             "processes up to 1280 px, and takes a while (progress is shown). " +
-            "Weak on out of focus blur, use the mathematical method there.",
+            "Weak on out of focus blur, use a defocus method there.",
+        Method.AI_DEFOCUS to "AI defocus fix (Restormer): a neural network trained " +
+            "on real out of focus photos (the DPDD dataset). One tap, no settings: " +
+            "it infers the blur itself. Measured on a real photo it matches the " +
+            "disk calculation with the perfect radius, without needing the radius. " +
+            "Runs 100% offline, processes up to 1024 px, and is slow (a minute " +
+            "or more on many phones, progress is shown).",
         Method.AI_SHARPEN to "AI + sharpen: the NAFNet pass first, then a light " +
             "classical sharpen using the slider strength. Best quality, slowest."
     )
@@ -151,6 +176,8 @@ class MainActivity : Activity() {
         processButton = findViewById(R.id.processButton)
         compareButton = findViewById(R.id.compareButton)
         slider = findViewById(R.id.strengthSlider)
+        radiusLabel = findViewById(R.id.radiusLabel)
+        radiusSlider = findViewById(R.id.radiusSlider)
 
         findViewById<Button>(R.id.pickButton).setOnClickListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -164,14 +191,35 @@ class MainActivity : Activity() {
         group.setOnCheckedChangeListener { _, checkedId ->
             method = when (checkedId) {
                 R.id.methodMath -> Method.MATH
+                R.id.methodDefocus -> Method.DEFOCUS
                 R.id.methodAi -> Method.AI
+                R.id.methodAiDefocus -> Method.AI_DEFOCUS
                 R.id.methodAiSharpen -> Method.AI_SHARPEN
                 else -> Method.CLASSICAL
             }
             methodDesc.text = descriptions[method]
+            val radiusVis = if (method == Method.DEFOCUS) View.VISIBLE else View.GONE
+            radiusLabel.visibility = radiusVis
+            radiusSlider.visibility = radiusVis
             if (previewSource != null && method == Method.CLASSICAL) processPreview()
+            if (previewSource != null && method == Method.DEFOCUS) processPreview(fast = true)
         }
         methodDesc.text = descriptions[Method.CLASSICAL]
+
+        radiusSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                blurRadius = (progress + 4) / 2.0
+                radiusLabel.text = "Blur radius: %.1f".format(blurRadius)
+                if (fromUser && method == Method.DEFOCUS) schedulePreview(fast = true)
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) {}
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                if (method == Method.DEFOCUS && previewSource != null) {
+                    pendingPreview?.let { mainHandler.removeCallbacks(it) }
+                    processPreview()
+                }
+            }
+        })
 
         processButton.setOnClickListener {
             if (previewSource != null) processPreview()
@@ -254,7 +302,9 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         destroyed = true
         jobGen++
-        try { ortSession?.close() } catch (e: Exception) { }
+        for (s in ortSessions.values) {
+            try { s.close() } catch (e: Exception) { }
+        }
         executor.shutdownNow()
         super.onDestroy()
     }
@@ -300,21 +350,21 @@ class MainActivity : Activity() {
         statusLabel.text = text
     }
 
-    private fun schedulePreview() {
+    private fun schedulePreview(fast: Boolean = false) {
         pendingPreview?.let { mainHandler.removeCallbacks(it) }
-        val task = Runnable { processPreview() }
+        val task = Runnable { processPreview(fast) }
         pendingPreview = task
         mainHandler.postDelayed(task, DEBOUNCE_MS)
     }
 
-    private fun processPreview() {
+    private fun processPreview(fast: Boolean = false) {
         val src = previewSource ?: return
         val strength = slider.progress / 100.0
         val chosen = method
         val gen = ++jobGen
         setStatus("Processing...")
         executor.execute {
-            val out = runMethod(src, chosen, strength, fullRes = false) { text ->
+            val out = runMethod(src, chosen, strength, fullRes = false, fast = fast) { text ->
                 if (gen == jobGen) mainHandler.post { setStatus(text) }
             }
             mainHandler.post {
@@ -338,20 +388,28 @@ class MainActivity : Activity() {
         chosen: Method,
         strength: Double,
         fullRes: Boolean,
+        fast: Boolean = false,
         onStatus: (String) -> Unit
     ): Bitmap? {
         return when (chosen) {
             Method.CLASSICAL -> pipeline(src, strength)
             Method.MATH -> pipelineMath(src, strength, onStatus)
+            Method.DEFOCUS -> pipelineDefocus(src, blurRadius, strength, onStatus, fast)
             Method.AI -> {
                 val capped = if (fullRes) downscale(src, AI_MAX) else src
-                runNafNet(capped) { done, total ->
+                runAiModel(capped, aiModelAsset, 384, 32) { done, total ->
                     onStatus("AI deblur: tile $done of $total")
+                }
+            }
+            Method.AI_DEFOCUS -> {
+                val capped = downscale(src, DEFOCUS_AI_MAX)
+                runAiModel(capped, defocusModelAsset, 256, 16) { done, total ->
+                    onStatus("AI defocus: tile $done of $total")
                 }
             }
             Method.AI_SHARPEN -> {
                 val capped = if (fullRes) downscale(src, AI_MAX) else src
-                val ai = runNafNet(capped) { done, total ->
+                val ai = runAiModel(capped, aiModelAsset, 384, 32) { done, total ->
                     onStatus("AI deblur: tile $done of $total")
                 } ?: return null
                 pipeline(ai, strength * 0.5)
@@ -476,13 +534,37 @@ class MainActivity : Activity() {
         return result
     }
 
+    private fun pipelineDefocus(
+        src: Bitmap,
+        radius: Double,
+        strength: Double,
+        onStatus: (String) -> Unit,
+        fast: Boolean
+    ): Bitmap {
+        // Defocus blur is a disk kernel, not a Gaussian. With the
+        // true radius this inverts it well (measured on a real
+        // photo: radius 6 blur 26.72 dB to 28.96 dB, radius 4 to
+        // 31.77 dB), while the Gaussian method gains nothing at
+        // radius 6 and 8. Radius within about 1 of the truth
+        // keeps most of the gain, so the fast preview exists for
+        // dialling it in.
+        return if (fast) {
+            deblurPass(downscale(src, 512), strength, onStatus, 1,
+                diskRadius = radius, wienerOnly = true)
+        } else {
+            deblurPass(src, strength, onStatus, 1, diskRadius = radius)
+        }
+    }
+
     private fun deblurPass(
         src: Bitmap,
         strength: Double,
         onStatus: (String) -> Unit,
-        pass: Int
+        pass: Int,
+        diskRadius: Double? = null,
+        wienerOnly: Boolean = false
     ): Bitmap {
-        val tag = "Math pass $pass"
+        val tag = if (diskRadius != null) "Defocus" else "Math pass $pass"
         val work = downscale(src, MATH_MAX)
         val w = work.width
         val h = work.height
@@ -493,9 +575,9 @@ class MainActivity : Activity() {
                 0.114f * Color.blue(px[i])) / 255.0f
         }
 
-        onStatus("$tag: estimating blur and noise")
+        onStatus("$tag: estimating noise")
         val noise = immerkaer(y, w, h)
-        val sigma = estimateSigma(y, w, h)
+        val sigma = if (diskRadius == null) estimateSigma(y, w, h) else 0.0
 
         val w2 = nextPow2(w)
         val h2 = nextPow2(h)
@@ -505,11 +587,16 @@ class MainActivity : Activity() {
         // PSF embedded at the origin with wrap-around, then its FFT.
         val hre = FloatArray(n)
         val him = FloatArray(n)
-        val rad = Math.ceil(3 * sigma).toInt()
+        val rad = if (diskRadius != null) Math.ceil(diskRadius).toInt()
+            else Math.ceil(3 * sigma).toInt()
         var psum = 0.0
         for (dy in -rad..rad) {
             for (dx in -rad..rad) {
-                val v = exp(-(dx * dx + dy * dy).toDouble() / (2 * sigma * sigma))
+                val v = if (diskRadius != null) {
+                    if (dx * dx + dy * dy <= diskRadius * diskRadius) 1.0 else 0.0
+                } else {
+                    exp(-(dx * dx + dy * dy).toDouble() / (2 * sigma * sigma))
+                }
                 val idx = ((dy % h2 + h2) % h2) * w2 + ((dx % w2 + w2) % w2)
                 hre[idx] = v.toFloat()
                 psum += v
@@ -532,7 +619,11 @@ class MainActivity : Activity() {
         fft.transform(fre, fim, inverse = false)
 
         // Wiener: G = conj(H) F / (|H|^2 + K).
-        onStatus("$tag: Wiener deconvolution (sigma %.1f)".format(sigma))
+        if (diskRadius != null) {
+            onStatus("$tag: Wiener deconvolution (disk radius %.1f)".format(diskRadius))
+        } else {
+            onStatus("$tag: Wiener deconvolution (sigma %.1f)".format(sigma))
+        }
         var signalVar = 0.0
         var mean = 0.0
         for (v in y) mean += v
@@ -553,7 +644,7 @@ class MainActivity : Activity() {
         for (i in 0 until n) est[i] = max(fre[i], 0.0f)
 
         // Richardson-Lucy iterations on the padded luminance.
-        val iterations = 4 + (2 * strength).toInt()
+        val iterations = if (wienerOnly) 0 else 4 + (2 * strength).toInt()
         val cRe = FloatArray(n)
         val cIm = FloatArray(n)
         for (iter in 1..iterations) {
@@ -624,12 +715,12 @@ class MainActivity : Activity() {
     // AI lane: NAFNet through ONNX Runtime, tiled.
     // ----------------------------------------------------------------
 
-    private fun ensureSession(): OrtSession? {
-        ortSession?.let { return it }
+    private fun ensureSession(asset: String): OrtSession? {
+        ortSessions[asset]?.let { return it }
         return try {
             val env = OrtEnvironment.getEnvironment()
             ortEnv = env
-            val modelBytes = assets.open(aiModelAsset).readBytes()
+            val modelBytes = assets.open(asset).readBytes()
             val session = try {
                 val opts = OrtSession.SessionOptions()
                 opts.setIntraOpNumThreads(4)
@@ -641,7 +732,7 @@ class MainActivity : Activity() {
                 opts.setIntraOpNumThreads(4)
                 env.createSession(modelBytes, opts)
             }
-            ortSession = session
+            ortSessions[asset] = session
             session
         } catch (e: Exception) {
             mainHandler.post {
@@ -669,10 +760,10 @@ class MainActivity : Activity() {
     }
 
     /** Pads the bitmap on the right and bottom by edge replication
-     *  so it is at least TILE in both dimensions. */
-    private fun padToTile(src: Bitmap): Bitmap {
-        val w = max(src.width, TILE)
-        val h = max(src.height, TILE)
+     *  so it is at least tile in both dimensions. */
+    private fun padToTile(src: Bitmap, tile: Int): Bitmap {
+        val w = max(src.width, tile)
+        val h = max(src.height, tile)
         if (w == src.width && h == src.height) return src
         val padded = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(padded)
@@ -691,63 +782,75 @@ class MainActivity : Activity() {
     }
 
     /** 1D blend weight for position i inside a tile. */
-    private fun ramp(i: Int, hasBefore: Boolean, hasAfter: Boolean): Float {
+    private fun ramp(
+        i: Int,
+        hasBefore: Boolean,
+        hasAfter: Boolean,
+        tile: Int,
+        overlap: Int
+    ): Float {
         var wgt = 1.0f
-        if (hasBefore && i < OVERLAP) wgt = min(wgt, (i + 1).toFloat() / OVERLAP)
-        if (hasAfter && i >= TILE - OVERLAP) {
-            wgt = min(wgt, (TILE - i).toFloat() / OVERLAP)
+        if (hasBefore && i < overlap) wgt = min(wgt, (i + 1).toFloat() / overlap)
+        if (hasAfter && i >= tile - overlap) {
+            wgt = min(wgt, (tile - i).toFloat() / overlap)
         }
         return wgt
     }
 
-    private fun runNafNet(src: Bitmap, onProgress: (Int, Int) -> Unit): Bitmap? {
-        val session = ensureSession() ?: return null
+    private fun runAiModel(
+        src: Bitmap,
+        asset: String,
+        tile: Int,
+        overlap: Int,
+        onProgress: (Int, Int) -> Unit
+    ): Bitmap? {
+        val session = ensureSession(asset) ?: return null
         val env = ortEnv ?: return null
-        val padded = padToTile(src)
+        val padded = padToTile(src, tile)
         val w = padded.width
         val h = padded.height
-        val stride = TILE - OVERLAP
-        val xs = tileStarts(w, TILE, stride)
-        val ys = tileStarts(h, TILE, stride)
+        val stride = tile - overlap
+        val xs = tileStarts(w, tile, stride)
+        val ys = tileStarts(h, tile, stride)
         val total = xs.size * ys.size
         var done = 0
 
         val acc = FloatArray(w * h * 3)
         val wsum = FloatArray(w * h)
         val inputName = session.inputNames.iterator().next()
-        val tilePx = IntArray(TILE * TILE)
-        val inputData = FloatArray(3 * TILE * TILE)
+        val tilePx = IntArray(tile * tile)
+        val inputData = FloatArray(3 * tile * tile)
 
         for (ty in ys) {
             for (tx in xs) {
-                val tileBmp = Bitmap.createBitmap(padded, tx, ty, TILE, TILE)
-                tileBmp.getPixels(tilePx, 0, TILE, 0, 0, TILE, TILE)
+                val tileBmp = Bitmap.createBitmap(padded, tx, ty, tile, tile)
+                tileBmp.getPixels(tilePx, 0, tile, 0, 0, tile, tile)
                 for (i in tilePx.indices) {
                     val p = tilePx[i]
                     inputData[i] = Color.red(p) / 255.0f
-                    inputData[TILE * TILE + i] = Color.green(p) / 255.0f
-                    inputData[2 * TILE * TILE + i] = Color.blue(p) / 255.0f
+                    inputData[tile * tile + i] = Color.green(p) / 255.0f
+                    inputData[2 * tile * tile + i] = Color.blue(p) / 255.0f
                 }
                 val tensor = OnnxTensor.createTensor(
                     env, FloatBuffer.wrap(inputData),
-                    longArrayOf(1, 3, TILE.toLong(), TILE.toLong())
+                    longArrayOf(1, 3, tile.toLong(), tile.toLong())
                 )
                 val result = session.run(mapOf(inputName to tensor))
                 val outTensor = result[0] as OnnxTensor
                 val buf = outTensor.floatBuffer
                 val hasLeft = tx > 0
-                val hasRight = tx + TILE < w
+                val hasRight = tx + tile < w
                 val hasTop = ty > 0
-                val hasBottom = ty + TILE < h
-                for (yy in 0 until TILE) {
-                    val wy = ramp(yy, hasTop, hasBottom)
-                    for (xx in 0 until TILE) {
-                        val weight = wy * ramp(xx, hasLeft, hasRight)
-                        val srcIdx = yy * TILE + xx
+                val hasBottom = ty + tile < h
+                for (yy in 0 until tile) {
+                    val wy = ramp(yy, hasTop, hasBottom, tile, overlap)
+                    for (xx in 0 until tile) {
+                        val weight = wy * ramp(xx, hasLeft, hasRight, tile, overlap)
+                        val srcIdx = yy * tile + xx
                         val dstIdx = (ty + yy) * w + (tx + xx)
                         acc[dstIdx * 3] += weight * buf.get(srcIdx)
-                        acc[dstIdx * 3 + 1] += weight * buf.get(TILE * TILE + srcIdx)
-                        acc[dstIdx * 3 + 2] += weight * buf.get(2 * TILE * TILE + srcIdx)
+                        acc[dstIdx * 3 + 1] += weight * buf.get(tile * tile + srcIdx)
+                        acc[dstIdx * 3 + 2] += weight * buf.get(2 * tile * tile + srcIdx)
                         wsum[dstIdx] += weight
                     }
                 }

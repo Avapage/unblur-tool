@@ -210,6 +210,28 @@ both test cases, because artifact energy scores as sharpness.
 The shipped estimator (reblur gradient ratio for Gaussian,
 NAFNet for motion) stays.
 
+Defocus addendum (v0.6.0): the user confirmed their blur is
+out of focus. Defocus is a disk (pillbox) kernel, not a
+Gaussian, and the measurements explain the earlier "no effect"
+reports: at disk radius 6 the Gaussian PSF method scored 26.33
+against a blurred 26.72 (worse), at radius 8 it gained 0.05.
+Disk PSF Wiener plus Richardson-Lucy with the true radius:
+radius 4, 28.92 to 31.77; radius 6, 26.72 to 28.96; radius 8,
+25.53 to 27.20. Radius tolerance: running radius 5 or 7 on a
+radius 6 blur keeps most of the gain (27.96 and 28.56), radius
+4 loses it, so the app ships a radius slider with a fast
+Wiener-only preview for dialling in. Automatic radius
+estimation failed twice (reblur residual picked radius 2 to 3
+for true 4 to 8; the radial spectrum minimum sat at radius
+about 2 regardless), so estimation is not shipped. The AI
+answer is Restormer single image defocus (DPDD, 25.98 dB
+published, MIT): an FP32 ONNX export converted to FP16 here
+(55.9 MB, PSNR unchanged at 28.78 against 28.79 on radius 6)
+matches the true radius disk result at every tested radius
+with no settings, at about 80 to 90 seconds per 512 px frame
+on the throttled build sandbox CPU. It ships as the AI defocus
+method, tiled at 256, capped at 1024 px.
+
 Criterion status for the chosen model: (a) licence permits private
 local use, with the weights licence caveat recorded above; (b)
 weights are downloadable from the official repo links, although

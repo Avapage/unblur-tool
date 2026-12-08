@@ -51,6 +51,26 @@ jobs:
           echo "05b455663115b19de4577d7d092bcd52f34b51517a83c1679cf28a31f4078204  android/app/src/main/assets/nafnet_gopro_width32_fp16.onnx" | sha256sum -c -
           ls -la android/app/src/main/assets
 
+      # The Restormer defocus weights are an FP16 conversion made
+      # for this project from the FP32 ONNX export in the
+      # Bildaro/lintabsort-aidan Hugging Face repo (Restormer,
+      # CVPR 2022, MIT licence, trained on the DPDD defocus
+      # dataset). The converted file is too large for git, so it
+      # is stored as an asset on this repo's models-v1 release
+      # and fetched here with the workflow token, then verified
+      # against a pinned sha256. Verified locally before
+      # adoption: FP16 matched FP32 (defocus radius 6 on a real
+      # photo, PSNR 26.72 -> 28.78 against 28.79).
+      - name: Fetch the Restormer defocus model into the app assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download models-v1 \
+            --pattern "restormer_defocus_fp16.onnx" \
+            --dir android/app/src/main/assets
+          echo "ae6882ff7451551caf3b38c0c9a8483b737384c6e39d166f4a22a81eee78aec3  android/app/src/main/assets/restormer_defocus_fp16.onnx" | sha256sum -c -
+          ls -la android/app/src/main/assets
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -84,6 +104,17 @@ jobs:
             standard Android debug key. It is meant for sideloading
             and testing, not for store distribution. No release
             keystore or signing secrets are used by this project.
+
+            v0.6.0: two dedicated defocus lanes, because out of
+            focus blur is a disk kernel and the Gaussian methods
+            cannot invert it (measured: no gain at strong
+            defocus). AI defocus fix (Restormer, trained on real
+            defocus photos) needs no settings and matched the
+            perfect disk calculation in tests (radius 6 blur:
+            26.72 to 28.78 dB). Defocus fix (manual) deconvolves
+            with the true disk kernel: drag the new blur radius
+            slider with its fast preview until the edges snap,
+            then Process runs the full version.
 
             v0.5.0: stronger mathematical method and symptom based
             method descriptions. Strength 2 or higher now runs a

@@ -98,10 +98,22 @@
             android:text="Mathematical deblur (manual, calculation)" />
 
         <RadioButton
+            android:id="@+id/methodDefocus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Defocus fix (manual, disk calculation)" />
+
+        <RadioButton
             android:id="@+id/methodAi"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="AI deblur, NAFNet (heavy motion blur)" />
+
+        <RadioButton
+            android:id="@+id/methodAiDefocus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AI defocus fix, Restormer (out of focus)" />
 
         <RadioButton
             android:id="@+id/methodAiSharpen"
@@ -130,6 +142,21 @@
         android:layout_height="wrap_content"
         android:max="300"
         android:progress="100" />
+
+    <TextView
+        android:id="@+id/radiusLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Blur radius: 5.0"
+        android:visibility="gone" />
+
+    <SeekBar
+        android:id="@+id/radiusSlider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="24"
+        android:progress="6"
+        android:visibility="gone" />
 
     <Button
         android:id="@+id/processButton"
