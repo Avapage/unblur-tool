@@ -22,11 +22,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The GitHub ubuntu runner ships the Android SDK preinstalled.
+      # android-actions/setup-android@v3 was tried first and failed:
+      # it still requests the legacy sdkmanager package named tools,
+      # which Google no longer publishes ("Failed to find package
+      # 'tools'", run 48094524195). Using the preinstalled SDK
+      # directly avoids that action entirely.
       - name: Accept licences and install platform 34
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
