@@ -73,6 +73,12 @@ jobs:
             see models/README.md in the repo for how to add the
             model locally. The classical pipeline works as is.
 
+            v0.2.1 responsiveness fix: decoding and all pixel work
+            run on a background thread instead of the UI thread,
+            the preview processes a 1024 px copy (full resolution
+            only on Save), and the strength slider is debounced so
+            dragging it no longer freezes the app.
+
       - name: Upload the APK as a workflow artifact (manual runs)
         if: "!startsWith(github.ref, 'refs/tags/')"
         uses: actions/upload-artifact@v4

@@ -20,6 +20,12 @@
         android:scaleType="fitCenter" />
 
     <TextView
+        android:id="@+id/statusLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Pick an image to start" />
+
+    <TextView
         android:id="@+id/strengthLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

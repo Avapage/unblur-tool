@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Button
 import android.widget.ImageView
@@ -17,13 +19,13 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.io.OutputStream
-import kotlin.math.abs
+import java.util.concurrent.Executors
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Single activity deblur tool, v2.
+ * Single activity deblur tool, v2 (responsiveness fix in 0.2.1).
  *
  * Classical pipeline mirroring the Python engine as far as Bitmap
  * pixel code reasonably allows:
@@ -38,6 +40,12 @@ import kotlin.math.min
  * Richardson-Lucy with an explicit PSF) is not mirrored here; on
  * device it is approximated by the multi scale unsharp detail stage.
  *
+ * Responsiveness (0.2.1): all decoding and pixel work runs on a
+ * single background executor, never on the UI thread. The preview
+ * processes a copy capped at PREVIEW_MAX px on the long side, the
+ * slider is debounced and stale jobs are dropped by a generation
+ * counter, and only Save runs the pipeline at full resolution.
+ *
  * Heavy blur lane: if the asset nafnet_gopro_width32_fp16.onnx is
  * present in assets, a future build with ONNX Runtime Mobile can run
  * NAFNet locally. This build bundles no inference runtime and no
@@ -47,12 +55,31 @@ import kotlin.math.min
 class MainActivity : Activity() {
 
     private var original: Bitmap? = null
+    private var previewSource: Bitmap? = null
     private lateinit var preview: ImageView
     private lateinit var strengthLabel: TextView
+    private lateinit var statusLabel: TextView
     private lateinit var saveButton: Button
 
     private val pickCode = 42
     private val aiModelAsset = "nafnet_gopro_width32_fp16.onnx"
+
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var jobGen = 0
+
+    @Volatile
+    private var destroyed = false
+
+    private var pendingPreview: Runnable? = null
+
+    companion object {
+        private const val FULL_MAX = 2048
+        private const val PREVIEW_MAX = 1024
+        private const val DEBOUNCE_MS = 180L
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +87,7 @@ class MainActivity : Activity() {
 
         preview = findViewById(R.id.preview)
         strengthLabel = findViewById(R.id.strengthLabel)
+        statusLabel = findViewById(R.id.statusLabel)
         saveButton = findViewById(R.id.saveButton)
         val slider = findViewById<SeekBar>(R.id.strengthSlider)
 
@@ -97,17 +125,38 @@ class MainActivity : Activity() {
         slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 strengthLabel.text = "Strength: %.1f".format(progress / 100.0)
-                applyPreview(progress / 100.0)
+                if (fromUser) schedulePreview(progress / 100.0)
             }
             override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) {}
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                pendingPreview?.let { mainHandler.removeCallbacks(it) }
+                applyPreview(bar.progress / 100.0)
+            }
         })
 
         saveButton.setOnClickListener {
             val src = original ?: return@setOnClickListener
             val strength = slider.progress / 100.0
-            saveBitmap(pipeline(src, strength))
+            setStatus("Processing full resolution...")
+            saveButton.isEnabled = false
+            executor.execute {
+                val out = pipeline(src, strength)
+                mainHandler.post {
+                    if (!destroyed) {
+                        saveBitmap(out)
+                        setStatus("Saved")
+                    }
+                    saveButton.isEnabled = true
+                }
+            }
         }
+    }
+
+    override fun onDestroy() {
+        destroyed = true
+        jobGen++
+        executor.shutdownNow()
+        super.onDestroy()
     }
 
     @Deprecated("kept simple for a single activity sample")
@@ -115,19 +164,53 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != pickCode || resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
-        contentResolver.openInputStream(uri)?.use { stream ->
-            val bmp = BitmapFactory.decodeStream(stream)
-            if (bmp != null) {
-                original = downscale(bmp, 2048)
-                saveButton.isEnabled = true
-                applyPreview(1.0)
+        setStatus("Loading image...")
+        executor.execute {
+            val bmp = try {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            } catch (e: Exception) {
+                null
+            }
+            mainHandler.post {
+                if (bmp != null) {
+                    original = downscale(bmp, FULL_MAX)
+                    previewSource = downscale(original!!, PREVIEW_MAX)
+                    saveButton.isEnabled = true
+                    applyPreview(1.0)
+                } else {
+                    setStatus("Could not load that image")
+                }
             }
         }
     }
 
+    private fun setStatus(text: String) {
+        statusLabel.text = text
+    }
+
+    /** Debounced preview: dragging the slider does not queue a full
+     *  pipeline pass per tick, only the last position is processed. */
+    private fun schedulePreview(strength: Double) {
+        pendingPreview?.let { mainHandler.removeCallbacks(it) }
+        val task = Runnable { applyPreview(strength) }
+        pendingPreview = task
+        mainHandler.postDelayed(task, DEBOUNCE_MS)
+    }
+
     private fun applyPreview(strength: Double) {
-        val src = original ?: return
-        preview.setImageBitmap(pipeline(src, strength))
+        val src = previewSource ?: return
+        val gen = ++jobGen
+        setStatus("Processing...")
+        executor.execute {
+            val out = pipeline(src, strength)
+            mainHandler.post {
+                if (gen != jobGen) return@post // a newer job superseded this one
+                preview.setImageBitmap(out)
+                setStatus("Done")
+            }
+        }
     }
 
     private fun downscale(bmp: Bitmap, maxSide: Int): Bitmap {
@@ -142,6 +225,7 @@ class MainActivity : Activity() {
     /**
      * The v2 classical pipeline on Bitmap pixels.
      * strength 0 returns a copy of the input.
+     * Must be called off the UI thread.
      */
     fun pipeline(src: Bitmap, strength: Double): Bitmap {
         if (strength <= 0.0) return src.copy(Bitmap.Config.ARGB_8888, false)
