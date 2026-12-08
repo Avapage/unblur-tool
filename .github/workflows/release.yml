@@ -105,6 +105,14 @@ jobs:
             and testing, not for store distribution. No release
             keystore or signing secrets are used by this project.
 
+            v0.6.2: Save no longer reprocesses. When the current
+            method and settings match the last Process run, Save
+            writes that processed result directly instead of
+            running the whole pipeline again from zero. If the
+            settings changed since the run, Save processes first
+            as before. Trade off: the instantly saved result is
+            the processed preview resolution (up to 1024 px).
+
             v0.6.1: layout fix. The controls now live in their
             own scroll area, so the image preview keeps a large
             fixed share of the screen instead of being squeezed

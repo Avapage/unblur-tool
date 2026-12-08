@@ -81,6 +81,18 @@ class MainActivity : Activity() {
     private var original: Bitmap? = null
     private var previewSource: Bitmap? = null
     private var lastResult: Bitmap? = null
+
+    /** Fingerprint of the settings that produced lastResult in a
+     *  full (non-fast) run. Save compares it against the current
+     *  settings: on a match it writes lastResult directly instead
+     *  of re-running the whole process from zero. */
+    private var resultKey: String? = null
+
+    private fun keyFor(chosen: Method, strength: Double): String {
+        val srcId = System.identityHashCode(previewSource)
+        val radiusPart = if (chosen == Method.DEFOCUS) blurRadius else 0.0
+        return "${chosen.name}|$strength|$radiusPart|$srcId"
+    }
     private var method: Method = Method.CLASSICAL
     private var compareOn: Boolean = false
 
@@ -272,6 +284,15 @@ class MainActivity : Activity() {
             val src = original ?: return@setOnClickListener
             val strength = slider.progress / 100.0
             val chosen = method
+            // If the current settings match the last full Process
+            // run, save that result directly: no reprocessing,
+            // no progress restarting from zero.
+            val cached = lastResult
+            if (cached != null && resultKey != null && resultKey == keyFor(chosen, strength)) {
+                saveBitmap(cached)
+                setStatus("Saved the processed result (no reprocessing)")
+                return@setOnClickListener
+            }
             setStatus("Processing full resolution...")
             saveButton.isEnabled = false
             executor.execute {
@@ -322,6 +343,7 @@ class MainActivity : Activity() {
                     original = downscale(bmp, FULL_MAX)
                     previewSource = downscale(original!!, PREVIEW_MAX)
                     lastResult = null
+                    resultKey = null
                     if (compareOn) {
                         compareOn = false
                         previewBox.visibility = View.VISIBLE
@@ -365,6 +387,11 @@ class MainActivity : Activity() {
                 if (gen != jobGen) return@post // superseded by a newer job
                 if (out != null) {
                     lastResult = out
+                    // Only a full run is a saveable result. A fast
+                    // preview (defocus radius dialling) clears the
+                    // key so Save never writes the quick preview
+                    // by mistake.
+                    resultKey = if (fast) null else keyFor(chosen, strength)
                     preview.setImageBitmap(out)
                     if (compareOn) afterView.setImageBitmap(out)
                     setStatus("Done. Hold the image for the original, or tap Compare.")
