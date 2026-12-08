@@ -195,6 +195,21 @@ enhancement and the AI lane:
   libraries). Gaussian and defocus blur are this method's home
   domain; motion blur belongs to the AI lane.
 
+Follow-up measurements (v0.5.0): heavier Gaussian blur 3.5 gains
+only +0.3 dB from one pass; a second pass (re-estimate, deblur
+again) at strength 3 reaches +0.8 dB, so strength 2 and up now
+runs two passes. Gaussian blur at sigma 5 gains nothing from
+this method (the high frequencies are gone, not merely
+attenuated), and motion blur gains nothing from a Gaussian PSF
+at any setting (double pass makes it worse, 24.67 to 23.48):
+blur type, not effort, is the deciding factor. A brute force
+PSF search (candidate Gaussian sigmas and motion lengths and
+angles scored by sharpness and reblur residual on a proxy) was
+prototyped and rejected: it picked the wrong PSF family in
+both test cases, because artifact energy scores as sharpness.
+The shipped estimator (reblur gradient ratio for Gaussian,
+NAFNet for motion) stays.
+
 Criterion status for the chosen model: (a) licence permits private
 local use, with the weights licence caveat recorded above; (b)
 weights are downloadable from the official repo links, although

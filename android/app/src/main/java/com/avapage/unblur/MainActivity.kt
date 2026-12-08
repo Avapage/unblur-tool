@@ -118,17 +118,19 @@ class MainActivity : Activity() {
 
     private val descriptions = mapOf(
         Method.CLASSICAL to "Classical sharpen (manual enhancement): multi scale " +
-            "detail boost. Fast, best for mild softness, but it sharpens rather " +
-            "than truly deblurring. Driven by the strength slider.",
+            "detail boost. Fast, for photos that are only slightly soft. It " +
+            "sharpens rather than truly deblurring. Driven by the strength slider.",
         Method.MATH to "Mathematical deblur (manual method): pure calculation, no AI. " +
-            "Estimates the blur kernel and the noise, then inverts the blur with " +
-            "Wiener deconvolution and Richardson-Lucy iterations, applied at edges " +
-            "only so smooth areas stay clean. Best for defocus and Gaussian blur. " +
-            "Up to 1024 px, takes some seconds.",
+            "For blur that is soft everywhere, like an out of focus shot. Estimates " +
+            "the blur kernel and the noise, then inverts the blur with Wiener " +
+            "deconvolution and Richardson-Lucy iterations, applied at edges only " +
+            "so smooth areas stay clean. Strength 2 or higher runs a second deep " +
+            "pass. Up to 1024 px, takes some seconds.",
         Method.AI to "AI deblur (NAFNet): a neural network trained on real motion " +
-            "blur, best for shaky or moving shots. Runs 100% offline on this phone, " +
+            "blur. For blur that is smeared or streaked in one direction, like a " +
+            "shaky hand or a moving subject. Runs 100% offline on this phone, " +
             "processes up to 1280 px, and takes a while (progress is shown). " +
-            "Weak on defocus blur, use the mathematical method there.",
+            "Weak on out of focus blur, use the mathematical method there.",
         Method.AI_SHARPEN to "AI + sharpen: the NAFNet pass first, then a light " +
             "classical sharpen using the slider strength. Best quality, slowest."
     )
@@ -452,7 +454,7 @@ class MainActivity : Activity() {
         val r = e0 / max(e1, 1e-9)
         if (r <= 1.05) return 0.8
         val s = 1.0 / sqrt(r * r - 1.0) * 0.9
-        return max(0.8, min(4.0, s))
+        return max(0.8, min(6.0, s))
     }
 
     private fun pipelineMath(
@@ -461,6 +463,26 @@ class MainActivity : Activity() {
         onStatus: (String) -> Unit
     ): Bitmap {
         if (strength <= 0.0) return src.copy(Bitmap.Config.ARGB_8888, false)
+        // Strength 2 and up runs a second full pass (re-estimate
+        // the blur on the first result, deblur again). Measured on
+        // a real photo with Gaussian blur 3.5: one pass +0.3 dB,
+        // two passes +0.8 dB. Heavy Gaussian blur (sigma ~5) and
+        // motion blur gain little from this method at any setting;
+        // motion blur belongs to the AI lane.
+        var result = deblurPass(src, strength, onStatus, 1)
+        if (strength >= 2.0) {
+            result = deblurPass(result, strength, onStatus, 2)
+        }
+        return result
+    }
+
+    private fun deblurPass(
+        src: Bitmap,
+        strength: Double,
+        onStatus: (String) -> Unit,
+        pass: Int
+    ): Bitmap {
+        val tag = "Math pass $pass"
         val work = downscale(src, MATH_MAX)
         val w = work.width
         val h = work.height
@@ -471,7 +493,7 @@ class MainActivity : Activity() {
                 0.114f * Color.blue(px[i])) / 255.0f
         }
 
-        onStatus("Math: estimating blur and noise")
+        onStatus("$tag: estimating blur and noise")
         val noise = immerkaer(y, w, h)
         val sigma = estimateSigma(y, w, h)
 
@@ -510,7 +532,7 @@ class MainActivity : Activity() {
         fft.transform(fre, fim, inverse = false)
 
         // Wiener: G = conj(H) F / (|H|^2 + K).
-        onStatus("Math: Wiener deconvolution (sigma %.1f)".format(sigma))
+        onStatus("$tag: Wiener deconvolution (sigma %.1f)".format(sigma))
         var signalVar = 0.0
         var mean = 0.0
         for (v in y) mean += v
@@ -535,7 +557,7 @@ class MainActivity : Activity() {
         val cRe = FloatArray(n)
         val cIm = FloatArray(n)
         for (iter in 1..iterations) {
-            onStatus("Math: Richardson-Lucy $iter of $iterations")
+            onStatus("$tag: Richardson-Lucy $iter of $iterations")
             // conv = IFFT(FFT(est) * H)
             est.copyInto(cRe)
             cIm.fill(0.0f)
@@ -567,7 +589,7 @@ class MainActivity : Activity() {
 
         // Edge mask from the observed luminance gradient, softened
         // once, so the correction lands on edges and textures only.
-        onStatus("Math: applying at edges")
+        onStatus("$tag: applying at edges")
         val mask = FloatArray(w * h)
         for (yy in 0 until h) {
             for (xx in 0 until w) {

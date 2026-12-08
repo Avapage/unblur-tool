@@ -85,6 +85,16 @@ jobs:
             and testing, not for store distribution. No release
             keystore or signing secrets are used by this project.
 
+            v0.5.0: stronger mathematical method and symptom based
+            method descriptions. Strength 2 or higher now runs a
+            second deep deconvolution pass (measured: Gaussian
+            blur 3.5 improved +0.8 dB with two passes against
+            +0.3 dB with one), and the blur estimator range was
+            widened to sigma 6. Method descriptions now say which
+            blur symptom each method is for: soft everywhere
+            (out of focus) versus smeared in one direction
+            (camera shake).
+
             v0.4.0: before and after comparison (split view, plus
             hold the preview to see the original), and a fourth
             method, Mathematical deblur: pure calculation, no AI.
