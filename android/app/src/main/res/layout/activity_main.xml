@@ -11,13 +11,66 @@
         android:layout_height="wrap_content"
         android:text="Pick image" />
 
-    <ImageView
-        android:id="@+id/preview"
+    <FrameLayout
+        android:id="@+id/previewBox"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Image preview, hold to see the original"
+            android:scaleType="fitCenter" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/compareRow"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:contentDescription="Image preview"
-        android:scaleType="fitCenter" />
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="BEFORE" />
+
+            <ImageView
+                android:id="@+id/beforeView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Original image"
+                android:scaleType="fitCenter" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="AFTER" />
+
+            <ImageView
+                android:id="@+id/afterView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Processed image"
+                android:scaleType="fitCenter" />
+        </LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/statusLabel"
@@ -36,13 +89,19 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="Classical sharpen (fast)" />
+            android:text="Classical sharpen (manual, fast)" />
+
+        <RadioButton
+            android:id="@+id/methodMath"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Mathematical deblur (manual, calculation)" />
 
         <RadioButton
             android:id="@+id/methodAi"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="AI deblur, NAFNet (heavy blur)" />
+            android:text="AI deblur, NAFNet (heavy motion blur)" />
 
         <RadioButton
             android:id="@+id/methodAiSharpen"
@@ -78,6 +137,13 @@
         android:layout_height="wrap_content"
         android:enabled="false"
         android:text="Process with selected method" />
+
+    <Button
+        android:id="@+id/compareButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:enabled="false"
+        android:text="Compare before / after" />
 
     <Button
         android:id="@+id/saveButton"

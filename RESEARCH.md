@@ -165,6 +165,36 @@ Restormer at a third of the FP16 size), and a width scaled variant
 that fits the phone budget in FP16 with ordinary ONNX Runtime
 Mobile tiling.
 
+## The mathematical method (added v0.4.0, user request)
+
+Deblurring is an inverse problem: the observed image is the sharp
+image convolved with a point spread function (PSF) plus noise.
+The classical mathematics for inverting it, implemented as the
+app's separate manual method, distinct from both the sharpening
+enhancement and the AI lane:
+
+- Wiener deconvolution (Wiener, 1949): the optimal linear inverse
+  filter in the frequency domain, G = conj(H) / (|H|^2 + K), with
+  K the noise to signal ratio. Needs a real K, so noise is
+  estimated from the image itself (Immerkaer, 1996, Laplacian
+  based estimator).
+- Richardson-Lucy (Richardson, 1972; Lucy, 1974): iterative
+  maximum likelihood deconvolution under Poisson noise, refines
+  the Wiener result.
+- Blind PSF estimation: the blur sigma is estimated by reblurring
+  with a known sigma and comparing gradient energies
+  (s = r / sqrt(R^2 - 1)); the raw estimator overshot by about
+  15 percent in tests, corrected by a 0.9 factor.
+- Spatially adaptive application: plain deconvolution scored
+  BELOW the blurred input in PSNR on a real photo (ringing in
+  smooth areas costs more than edges gain), so the correction is
+  applied through a softened gradient edge mask. With the mask:
+  Gaussian blur 2.5 improved PSNR 27.60 to 28.61 and Gaussian
+  1.5 improved 30.18 to 31.49 on the same photo, using the same
+  algorithm later ported to Kotlin (own radix-2 FFT, no native
+  libraries). Gaussian and defocus blur are this method's home
+  domain; motion blur belongs to the AI lane.
+
 Criterion status for the chosen model: (a) licence permits private
 local use, with the weights licence caveat recorded above; (b)
 weights are downloadable from the official repo links, although

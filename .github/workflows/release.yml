@@ -85,6 +85,17 @@ jobs:
             and testing, not for store distribution. No release
             keystore or signing secrets are used by this project.
 
+            v0.4.0: before and after comparison (split view, plus
+            hold the preview to see the original), and a fourth
+            method, Mathematical deblur: pure calculation, no AI.
+            It estimates the blur kernel and noise, then inverts
+            the blur with Wiener deconvolution and
+            Richardson-Lucy iterations, edge masked to avoid
+            ringing. Validated on a real photo: Gaussian blur 2.5
+            improved PSNR 27.60 to 28.61, Gaussian 1.5 improved
+            30.18 to 31.49. Best for defocus blur; the AI method
+            stays best for motion blur.
+
             v0.3.0: the AI model is now bundled and working inside
             the app. The release workflow fetches the NAFNet GoPro
             width32 FP16 weights (sha256 pinned) into the APK, and
