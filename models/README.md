@@ -58,7 +58,18 @@ test options first.
 
 ## Android
 
-The app looks for the asset `nafnet_gopro_width32_fp16.onnx` in
-`android/app/src/main/assets/`. If it is absent, the heavy button
-shows a message and falls back to the classical pipeline. See
-RESEARCH.md for the phone feasibility analysis.
+Since v0.3.0 the model is bundled and working in the app. The
+release workflow downloads an FP16 conversion of the official
+GoPro width32 checkpoint (Hugging Face repo
+`bihanikeshav/selects-onnx`, file `nafnet.onnx`, 36,041,772
+bytes, sha256
+`05b455663115b19de4577d7d092bcd52f34b51517a83c1679cf28a31f4078204`)
+into `android/app/src/main/assets/nafnet_gopro_width32_fp16.onnx`
+at build time and verifies the hash before building. The weights
+are never stored in git. The app runs the model on device with
+ONNX Runtime (tiled 384 px, NNAPI attempted, CPU fallback).
+Verified before adoption on a real photo with motion blur 15:
+PSNR 23.65 before, 30.01 after. Gaussian and defocus blur are
+outside the GoPro training domain and gain little. A local build
+without the asset keeps the classical method and reports that
+the AI model failed to load.

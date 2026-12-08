@@ -25,6 +25,40 @@
         android:layout_height="wrap_content"
         android:text="Pick an image to start" />
 
+    <RadioGroup
+        android:id="@+id/methodGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <RadioButton
+            android:id="@+id/methodClassical"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Classical sharpen (fast)" />
+
+        <RadioButton
+            android:id="@+id/methodAi"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AI deblur, NAFNet (heavy blur)" />
+
+        <RadioButton
+            android:id="@+id/methodAiSharpen"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AI + sharpen (best quality)" />
+    </RadioGroup>
+
+    <TextView
+        android:id="@+id/methodDesc"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:text="Classical sharpen: fast multi scale detail boost." />
+
     <TextView
         android:id="@+id/strengthLabel"
         android:layout_width="wrap_content"
@@ -39,10 +73,11 @@
         android:progress="100" />
 
     <Button
-        android:id="@+id/heavyButton"
+        android:id="@+id/processButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Heavy blur (AI, local model if bundled)" />
+        android:enabled="false"
+        android:text="Process with selected method" />
 
     <Button
         android:id="@+id/saveButton"
