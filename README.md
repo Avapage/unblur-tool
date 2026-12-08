@@ -9,7 +9,13 @@ Two parts:
 
 1. A Python CLI engine (numpy + Pillow, optional torch or
    onnxruntime for the AI lane).
-2. An Android app (Kotlin, single activity, Android framework only).
+2. An Android app (Kotlin, single activity) with ONNX Runtime
+   for Android and three bundled on device models: Real-ESRGAN
+   x4 (main Enhance mode), Restormer (defocus) and NAFNet
+   (motion blur). The models are fetched by CI into the APK
+   assets at build time and verified against pinned SHA-256
+   hashes; the app itself has no INTERNET permission and never
+   downloads anything.
 
 ## The classical pipeline (v2)
 
@@ -62,23 +68,29 @@ Model selection research, including the licence checks and the hard
 phone feasibility gate that picked the width32 variant over
 Restormer, MPRNet, FFTformer and others, is in [RESEARCH.md](RESEARCH.md).
 
-- Weights are NOT bundled and are never downloaded automatically.
-  Place `nafnet_gopro_width32.onnx` (preferred, onnxruntime) or
-  `nafnet_gopro_width32.pth` (torch) in `models/`. Exact download
-  source, file contract and licence check: [models/README.md](models/README.md).
+- For the Python CLI the weights are NOT bundled and are never
+  downloaded automatically. Place `nafnet_gopro_width32.onnx`
+  (preferred, onnxruntime) or `nafnet_gopro_width32.pth` (torch)
+  in `models/`. Exact download source, file contract and licence
+  check: [models/README.md](models/README.md).
 - Inference is tiled (256 px tiles, 32 px overlap, raised cosine
   blending) so full resolution photos fit in memory.
 - If the model or runtime is missing, the CLI exits with code 2 and
   a message saying exactly what to place where. The classical
   pipeline is unaffected.
-- Android: the app looks for the asset
-  `nafnet_gopro_width32_fp16.onnx` (about 34 MB in FP16, inside the
-  phone budget). Without it, the heavy button says so and falls back
-  to the classical pipeline.
-- The AI lane is not benchmarked in this repo yet: the sandbox that
-  built it could not fetch the official weights (Google Drive
-  returned a warning page instead of the file). No AI quality
-  numbers are claimed. See BENCHMARK.md.
+- Android: the models ARE bundled. CI downloads the FP16 ONNX
+  conversions into the app assets and verifies their SHA-256
+  hashes before building (NAFNet width32 for motion blur,
+  Restormer for defocus, Real-ESRGAN general x4v3 for the
+  Enhance mode). If a model fails to load on a device, the app
+  says so on screen; it never substitutes another method
+  silently, and after every job the status line names the method
+  and backend (NNAPI or CPU) that actually ran.
+- Measured on a real photo (details in RESEARCH.md): NAFNet
+  takes synthetic motion blur from PSNR 23.65 to 30.01;
+  Restormer takes disk defocus radius 6 from 26.72 to 28.78;
+  the Real-ESRGAN Enhance pipeline raises edge energy about
+  20x on a moderately defocused photo.
 
 ## Python CLI
 
@@ -136,28 +148,38 @@ length 15, PSNR 21.84 / 18.61 / 23.98, SSIM 0.8171 / 0.5968 / 0.8598.
 
 Project location: `android/`
 
-Features: pick an image, move a strength slider (0.0 to 3.0) with a
-live preview, save the result to `Pictures/UnblurTool` via
-MediaStore, plus a heavy blur button for the AI lane described
-above. The on device pipeline mirrors the Python stages as far as
-Bitmap pixel code allows: bilateral style denoise pre pass on
-luminance, multi scale detail on luminance applied as a gain ratio.
-The FFT deconvolution stage is approximated on device by the multi
-scale detail stage. No external dependencies, no network.
-Minimum SDK 26, target SDK 34.
+Features: pick an image (EXIF orientation honoured), then either
+tap **Enhance**, the automatic main mode (a sharpness check picks
+a 50% or 35% working scale, Real-ESRGAN x4 rebuilds detail in
+blended tiles, and the result is resized back to the exact
+original size), or pick one of the other methods: classical
+sharpen with a strength slider (0.0 to 3.0), mathematical
+deconvolution, manual disk defocus with a radius slider, NAFNet
+for motion blur, Restormer for defocus, or NAFNet plus sharpen.
+Before and after comparison (split view, or hold the image to see
+the original), a progress bar and cancel button for the model
+lanes, and results saved as new files to `Pictures/UnblurTool`
+via MediaStore (originals are never overwritten). Dependencies:
+ONNX Runtime for Android 1.22.0, nothing else. No INTERNET
+permission, no network code. Minimum SDK 26, target SDK 34.
 
 ### Get the APK
 
 APKs are built on GitHub, not locally: pushing a version tag (for
-example `v0.2.0`) runs `.github/workflows/release.yml`, which sets
-up JDK 17 and the Android SDK, builds with Gradle 8.7 and publishes
+example `v0.9.0`) runs `.github/workflows/release.yml`, which sets
+up JDK 17 and the Android SDK, fetches the model files into the
+app assets (hash verified), builds with Gradle 8.7 and publishes
 the APK as a GitHub Release asset. The workflow uses the Gradle
 distribution from the setup action because the repo ships
 `gradle-wrapper.properties` without a wrapper jar.
 
-The published APK is the **debug build, signed with the standard
-Android debug key**: no release keystore or signing secrets exist
-in this project. It is for sideloading and testing.
+Since v0.9.0 the published APK is the **release build, signed
+with the project's permanent keystore** (kept in GitHub secrets:
+KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD), so
+updates install over each other. Builds up to v0.8.0 were debug
+signed, and the debug key is generated per CI machine, which
+could block updates; installing v0.9.0 over an older build
+requires uninstalling the old app once.
 
 ### Build in Android Studio
 
@@ -169,7 +191,12 @@ in this project. It is for sideloading and testing.
 
 ```text
 unblur/            Python engine, CLI and AI lane (python -m unblur)
-models/            AI model slot (weights not bundled), see its README
+models/            AI model slot for the Python CLI (weights not
+                   bundled there; the Android app bundles its own
+                   via CI), see its README
+signing/           Release keystore and credentials (gitignored,
+                   never committed; the CI copy lives in GitHub
+                   secrets)
 tests/             Synthetic self check and benchmark
 android/           Android Studio project
 RESEARCH.md        Model selection research and licence checks

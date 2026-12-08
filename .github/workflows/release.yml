@@ -96,18 +96,33 @@ jobs:
 
       # The repo ships gradle-wrapper.properties but no wrapper jar,
       # so CI uses the Gradle distribution from the setup action
-      # directly instead of ./gradlew. The build is the debug build:
-      # it is signed with the standard Android debug key, because no
-      # release keystore or secrets exist in this repo.
-      - name: Build the debug APK
-        working-directory: android
-        run: gradle assembleDebug --no-daemon
+      # directly instead of ./gradlew. Since v0.9.0 the build is
+      # the release build, signed with the project's permanent
+      # keystore (created 2026-12-09, validity 10,000 days),
+      # decoded from the KEYSTORE_BASE64 secret. Earlier builds
+      # were debug signed; the debug key is generated per CI
+      # machine, which could block installing an update over an
+      # older build.
+      - name: Decode the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/unblur-release.p12"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/unblur-release.p12" >> "$GITHUB_ENV"
 
-      - name: Name the APK honestly
+      - name: Build the release APK
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Name the APK
         run: |
           mkdir -p release-assets
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-             "release-assets/unblur-tool-${GITHUB_REF_NAME}-debug.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "release-assets/unblur-tool-${GITHUB_REF_NAME}.apk"
           ls -la release-assets
 
       - name: Publish the GitHub release
@@ -118,10 +133,20 @@ jobs:
           body: |
             Unblur Tool ${{ github.ref_name }}
 
-            This APK is the Android DEBUG build, signed with the
-            standard Android debug key. It is meant for sideloading
-            and testing, not for store distribution. No release
-            keystore or signing secrets are used by this project.
+            This APK is the release build, signed with the
+            project's permanent keystore (new in v0.9.0, stored
+            as GitHub secrets). IMPORTANT: because the signing key
+            changed, Android will refuse to install this over a
+            v0.8.0 or older debug signed build. Uninstall the old
+            app once, then install this one; every update after
+            this installs normally. The app stores nothing of
+            yours, so uninstalling loses nothing.
+
+            v0.9.0: permanent release signing (see above), the
+            screen now names the method and backend that actually
+            ran after every job (no silent fallbacks: if NNAPI is
+            unavailable the result line says CPU), and the README
+            was brought up to date with the app as it actually is.
 
             v0.8.0: new main mode, Enhance (automatic). Pick a
             photo, tap Enhance: a sharpness check picks the

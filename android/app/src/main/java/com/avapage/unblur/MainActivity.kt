@@ -134,6 +134,22 @@ class MainActivity : Activity() {
     @Volatile
     private var cancelRequested: Boolean = false
 
+    /** Which execution provider the last AI session actually
+     *  got ("NNAPI" or "CPU"), so the screen can say what ran
+     *  instead of falling back silently. */
+    @Volatile
+    private var aiBackend: String = ""
+
+    private val methodLabels = mapOf(
+        Method.ENHANCE to "Enhance (Real-ESRGAN x4)",
+        Method.CLASSICAL to "Classical sharpen",
+        Method.MATH to "Mathematical deblur",
+        Method.DEFOCUS to "Defocus fix (disk calculation)",
+        Method.AI to "AI deblur (NAFNet)",
+        Method.AI_DEFOCUS to "AI defocus fix (Restormer)",
+        Method.AI_SHARPEN to "AI deblur + sharpen (NAFNet)"
+    )
+
     private val pickCode = 42
     private val aiModelAsset = "nafnet_gopro_width32_fp16.onnx"
     private val defocusModelAsset = "restormer_defocus_fp16.onnx"
@@ -337,7 +353,10 @@ class MainActivity : Activity() {
             val cached = lastResult
             if (cached != null && resultKey != null && resultKey == keyFor(chosen, strength)) {
                 saveBitmap(cached)
-                setStatus("Saved the processed result (no reprocessing)")
+                setStatus(
+                    "Saved the processed result " +
+                        "(${methodLabels[chosen]}, no reprocessing)"
+                )
                 return@setOnClickListener
             }
             setStatus("Processing full resolution...")
@@ -358,9 +377,12 @@ class MainActivity : Activity() {
                     if (!destroyed) {
                         if (out != null) {
                             saveBitmap(out)
-                            setStatus("Saved")
+                            setStatus(
+                                "Saved (${methodLabels[chosen]}) " +
+                                    "to Pictures/UnblurTool"
+                            )
                         } else {
-                            setStatus("Processing failed")
+                            setStatus("Failed: ${methodLabels[chosen]} could not run")
                         }
                     }
                     saveButton.isEnabled = true
@@ -425,7 +447,7 @@ class MainActivity : Activity() {
                     saveButton.isEnabled = true
                     processButton.isEnabled = true
                     compareButton.isEnabled = true
-                    setStatus("Ready. Pick a method, then Process. Hold the image to see the original.")
+                    setStatus("Ready. Tap Enhance, or pick another method first. Hold the image to see the original.")
                 } else {
                     setStatus("Could not load that image")
                 }
@@ -514,9 +536,17 @@ class MainActivity : Activity() {
                     resultKey = if (fast) null else keyFor(chosen, strength)
                     preview.setImageBitmap(out)
                     if (compareOn) afterView.setImageBitmap(out)
-                    setStatus("Done. Hold the image for the original, or tap Compare.")
+                    val backendNote = if (tiled && aiBackend.isNotEmpty()) {
+                        " on $aiBackend"
+                    } else {
+                        ""
+                    }
+                    setStatus(
+                        "Done: ${methodLabels[chosen]}$backendNote. " +
+                            "Hold the image for the original, or tap Compare."
+                    )
                 } else {
-                    setStatus("Processing failed, see note")
+                    setStatus("Failed: ${methodLabels[chosen]} could not run")
                 }
             }
         }
@@ -924,17 +954,25 @@ class MainActivity : Activity() {
             val env = OrtEnvironment.getEnvironment()
             ortEnv = env
             val modelBytes = assets.open(asset).readBytes()
+            var nnapiAdded = false
+            var backend = "CPU"
             val session = try {
                 val opts = OrtSession.SessionOptions()
                 opts.setIntraOpNumThreads(4)
                 opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-                try { opts.addNnapi() } catch (e: Exception) { /* CPU only options */ }
-                env.createSession(modelBytes, opts)
+                try {
+                    opts.addNnapi()
+                    nnapiAdded = true
+                } catch (e: Exception) { /* CPU only options */ }
+                val created = env.createSession(modelBytes, opts)
+                if (nnapiAdded) backend = "NNAPI"
+                created
             } catch (e: Exception) {
                 val opts = OrtSession.SessionOptions()
                 opts.setIntraOpNumThreads(4)
                 env.createSession(modelBytes, opts)
             }
+            aiBackend = backend
             ortSessions[asset] = session
             session
         } catch (e: Exception) {
