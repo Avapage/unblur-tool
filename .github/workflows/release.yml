@@ -1,0 +1,76 @@
+name: Build APK and publish release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept licences and install platform 34
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      # The repo ships gradle-wrapper.properties but no wrapper jar,
+      # so CI uses the Gradle distribution from the setup action
+      # directly instead of ./gradlew. The build is the debug build:
+      # it is signed with the standard Android debug key, because no
+      # release keystore or secrets exist in this repo.
+      - name: Build the debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Name the APK honestly
+        run: |
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/debug/app-debug.apk \
+             "release-assets/unblur-tool-${GITHUB_REF_NAME}-debug.apk"
+          ls -la release-assets
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.apk
+          body: |
+            Unblur Tool ${{ github.ref_name }}
+
+            This APK is the Android DEBUG build, signed with the
+            standard Android debug key. It is meant for sideloading
+            and testing, not for store distribution. No release
+            keystore or signing secrets are used by this project.
+
+            The heavy blur AI lane (NAFNet) ships without weights:
+            see models/README.md in the repo for how to add the
+            model locally. The classical pipeline works as is.
+
+      - name: Upload the APK as a workflow artifact (manual runs)
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: unblur-tool-apk
+          path: release-assets/*.apk

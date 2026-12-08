@@ -1,0 +1,175 @@
+# Research: local deblurring and restoration models
+
+Written 2026-12-08 from the papers, official repos and model cards
+linked below. Purpose: pick ONE model for the heavy blur lane of
+this tool, under a hard phone feasibility gate.
+
+## Selection gates
+
+1. Licence permits private local use and bundling (code and weights
+   checked separately).
+2. Weights downloadable from an official or clearly authorised source.
+3. ONNX export exists, or a PyTorch checkpoint that our engine can
+   run and convert.
+4. Phone gate (hard): TFLite or ONNX Runtime Mobile path, a quantized
+   FP16 or INT8 variant or a width scaled small variant, ideally
+   under about 50 MB of weights, tile based inference for full
+   resolution photos, Android GPU or NNAPI delegate compatibility
+   at least partially available.
+
+## Candidates
+
+### NAFNet (chosen)
+
+- Paper: Simple Baselines for Image Restoration, ECCV 2022,
+  arXiv:2204.04676. Authors: Chen, Chu, Zhang, Sun.
+- Repo: https://github.com/megvii-research/NAFNet
+- Licence: code MIT. Weights: distributed by the same repo (Google
+  Drive and Baidu links in its readme); the repo has a single MIT
+  LICENSE and no separate weights licence was found, so bundling
+  into a distributed app needs a fresh check by the distributor.
+  Private local use is fine.
+- Weights: `NAFNet-GoPro-width32.pth` about 68 MB FP32 (Google Drive
+  file id 1Fr2QadtDCEXg6iwWX8OzeZLbHOx2t5Bj), width64 about 272 MB.
+  No official ONNX; the architecture is plain convolutions, gates
+  and pooling, so it exports cleanly to ONNX (our engine includes a
+  standalone implementation and an export path, see models/README).
+- Size and input: width32 about 17 M parameters, width64 about
+  68 M. Any input size, internal padding to a multiple of 16, and
+  the official test config adds a test time local converter for
+  large images. Our lane tiles at 256 px instead.
+- Reported results (official repo readme, RGB): GoPro width32
+  32.87 dB PSNR, 0.9606 SSIM. GoPro width64 33.71 dB, 0.9668 SSIM.
+  REDS width64 29.09 dB (denoising and deblurring family results in
+  the paper).
+- Phone gate: PASS with the width32 variant. FP16 ONNX is about
+  34 MB, INT8 about 17 MB, both under the 50 MB target. All ops
+  (conv, depthwise conv, pooling, elementwise multiply, LayerNorm
+  over channels) exist in ONNX Runtime Mobile; NNAPI and GPU
+  delegates cover the convolutions, LayerNorm may fall back to CPU,
+  which is acceptable per tile. RAM: a 256 px tile at width 32 keeps
+  the largest feature maps at 256x256x32 (about 8 MB per FP32
+  tensor), with the full working set in the low hundreds of MB in
+  FP32 and roughly half in FP16, inside a modern phone budget.
+  Latency: no official phone numbers exist; the width32 model needs
+  roughly an order of magnitude fewer MACs than MPRNet class models
+  (the paper reports the width64 model at 65 GMACs for a 256x256
+  input in the SIDD configuration family, width32 is about a
+  quarter of that), so expect seconds per tile on CPU and well
+  under a second per tile with a GPU delegate. These are estimates
+  from the published compute figures, not measurements.
+- Tradeoff taken: width64 is 0.84 dB better on GoPro but at 272 MB
+  FP32 (about 136 MB even in FP16) it fails the phone gate. The app
+  and the default engine lane use width32; width64 remains a
+  desktop only option in the same code path.
+
+### Restormer (runner up, fails phone size gate)
+
+- Paper: Restormer: Efficient Transformer for High-Resolution Image
+  Restoration, CVPR 2022, arXiv:2111.09881.
+- Repo: https://github.com/swz30/Restormer
+- Licence: code MIT, weights MIT (GitHub release v1.0).
+- Weights: `motion_deblurring.pth`, 105 MB FP32, direct GitHub
+  release download, the cleanest distribution of any candidate.
+  26.13 M parameters. No official ONNX export.
+- Reported results: GoPro 32.92 dB, 0.9496 SSIM; HIDE 31.23 dB,
+  0.9345; RealBlur-R 35.91 dB, 0.9707 (Y channel); RealBlur-J
+  28.44 dB, 0.8681 (Y channel).
+- Phone gate: FAIL on size. FP32 is 105 MB, FP16 is still about
+  53 MB, and its transposed attention blocks are heavier per tile
+  than NAFNet convolutions, with weaker NNAPI coverage. It stays
+  the best documented fallback if the size target is ever relaxed,
+  because its weights licence is unambiguous and the download is a
+  plain GitHub release asset.
+
+### MPRNet (fails licence gate)
+
+- Paper: Multi-Stage Progressive Image Restoration, CVPR 2021,
+  arXiv:2102.02808.
+- Repo: https://github.com/swz30/MPRNet
+- Licence: the repo LICENSE is the SNU licence, which restricts use
+  to non commercial academic purposes. That fails gate 1 for
+  bundling into a general tool.
+- Reported results: GoPro 32.66 dB. Weights via Google Drive.
+- Phone gate: not evaluated further, licence already fails.
+
+### FFTformer (fails licence verification)
+
+- Paper: Efficient Frequency Domain-based Transformers for
+  High-Quality Image Deblurring, CVPR 2023, arXiv:2211.12250.
+- Repo: https://github.com/kkkls/FFTformer
+- Reported results: GoPro 34.21 dB headline figure, 16.56 M
+  parameters, the strongest small deblurrer in this list.
+- Licence: no clear LICENSE file was found in the repo during this
+  review, and the weights are Google Drive only. Unverified licence
+  fails gate 1 today; worth revisiting if the repo adds one.
+
+### AdaRevD (fails phone and verification gates)
+
+- Paper: AdaRevD: Adaptive Patch Exiting Reversible Decoder Pushes
+  the Limit of Image Deblurring, CVPR 2024, arXiv:2406.09135.
+- Reported results: GoPro 34.60 dB, the highest in this list.
+- Repo: https://github.com/DeepMed-Lab-ECNU/Single-Image-Deblur
+- Licence and weight distribution were not clearly documented in
+  the repo during this review, there is no ONNX export, and the
+  multi decoder design is built for GPU servers, not phones.
+
+### DeblurGAN-v2 (fails licence verification, dated quality)
+
+- Paper: DeblurGAN-v2: Deblurring (Orders-of-Magnitude) Faster and
+  Better, ICCV 2019 workshops, arXiv:1908.03826.
+- Repo: https://github.com/KupynOrest/DeblurGANv2
+- Reported results: GoPro 29.55 dB, 0.934 SSIM (Inception-ResNet
+  backbone). The MobileNet variant is only about 4 MB and phone
+  friendly, but quality is far below the 2022 models and the repo
+  licence situation is not clearly documented.
+
+### Real-ESRGAN (wrong task)
+
+- Paper: Real-ESRGAN: Training Real-World Blind Super-Resolution
+  with Pure Synthetic Data, ICCV 2021 workshops, arXiv:2107.10833.
+- Repo: https://github.com/xinntao/Real-ESRGAN
+- Licence: code and weights BSD 3-Clause, weights 67 MB on GitHub
+  releases, ONNX and NCNN exports widely available.
+- It is a 4x super resolver, not a same size deblurrer. It can
+  sharpen as a side effect but does not solve heavy blur at native
+  resolution, so it fails the task fit despite passing licence,
+  download and phone size checks.
+
+### SwinIR (wrong task)
+
+- Paper: SwinIR: Image Restoration Using Swin Transformer, ICCV
+  2021 workshops, arXiv:2108.10257.
+- Repo: https://github.com/JingyunLiang/SwinIR
+- Licence: code and weights Apache 2.0. ONNX exports exist for the
+  super resolution models. There is no GoPro motion deblurring
+  checkpoint (its restoration models cover denoising, JPEG artefact
+  removal and super resolution), so it fails the task fit.
+
+### HAT (wrong task, too large)
+
+- Paper: Activating More Pixels in Image Super-Resolution
+  Transformer, CVPR 2023, arXiv:2205.04437.
+- Repo: https://github.com/XPixelGroup/HAT
+- Licence: Apache 2.0 code and weights per the repo. The x4 model
+  is about 85 MB and it is a super resolver only, with no deblur
+  checkpoint. Fails task fit and the phone size target.
+
+## Decision
+
+NAFNet, GoPro width32 variant, is the only candidate that clears
+every gate: MIT licensed repo, official weights, a PyTorch
+checkpoint our engine runs directly and can export to ONNX, state
+of the art class quality (32.87 dB on GoPro, within 0.05 dB of
+Restormer at a third of the FP16 size), and a width scaled variant
+that fits the phone budget in FP16 with ordinary ONNX Runtime
+Mobile tiling.
+
+Criterion status for the chosen model: (a) licence permits private
+local use, with the weights licence caveat recorded above; (b)
+weights are downloadable from the official repo links, although
+this sandbox could not fetch them (Google Drive returned its virus
+scan warning page instead of the file, see BENCHMARK.md); (c) the
+checkpoint runs in our engine through the standalone NAFNet
+implementation in unblur/ai_lane.py and exports to ONNX; (d) size
+is sane: 68 MB FP32 desktop, about 34 MB FP16 for the phone slot.

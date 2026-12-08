@@ -9,3 +9,5 @@ android/app/build/
 android/build/
 *.iml
 .idea/
+models/*.pth
+models/*.onnx
