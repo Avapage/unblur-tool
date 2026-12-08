@@ -105,6 +105,14 @@ jobs:
             and testing, not for store distribution. No release
             keystore or signing secrets are used by this project.
 
+            v0.6.1: layout fix. The controls now live in their
+            own scroll area, so the image preview keeps a large
+            fixed share of the screen instead of being squeezed
+            small by the method list and the long descriptions.
+            Descriptions are one or two short lines each, and a
+            Zoom button toggles the preview between fit and fill
+            so the difference is easier to see.
+
             v0.6.0: two dedicated defocus lanes, because out of
             focus blur is a disk kernel and the Gaussian methods
             cannot invert it (measured: no gain at strong

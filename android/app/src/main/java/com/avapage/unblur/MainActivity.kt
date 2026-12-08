@@ -95,6 +95,8 @@ class MainActivity : Activity() {
     private lateinit var saveButton: Button
     private lateinit var processButton: Button
     private lateinit var compareButton: Button
+    private lateinit var zoomButton: Button
+    private var zoomFill: Boolean = false
     private lateinit var slider: SeekBar
     private lateinit var radiusLabel: TextView
     private lateinit var radiusSlider: SeekBar
@@ -129,35 +131,17 @@ class MainActivity : Activity() {
     }
 
     private val descriptions = mapOf(
-        Method.CLASSICAL to "Classical sharpen (manual enhancement): multi scale " +
-            "detail boost. Fast, for photos that are only slightly soft. It " +
-            "sharpens rather than truly deblurring. Driven by the strength slider.",
-        Method.MATH to "Mathematical deblur (manual method): pure calculation, no AI. " +
-            "For blur that is soft everywhere, like an out of focus shot. Estimates " +
-            "the blur kernel and the noise, then inverts the blur with Wiener " +
-            "deconvolution and Richardson-Lucy iterations, applied at edges only " +
-            "so smooth areas stay clean. Strength 2 or higher runs a second deep " +
-            "pass. Up to 1024 px, takes some seconds.",
-        Method.DEFOCUS to "Defocus fix (manual, disk calculation): an out of focus " +
-            "lens blurs with a disk, not a Gaussian, and the Gaussian method above " +
-            "cannot invert a disk (measured: it gains nothing at strong defocus). " +
-            "This method deconvolves with the true disk kernel. Drag the blur " +
-            "radius slider until the edges snap sharp, then Process runs the full " +
-            "Wiener plus Richardson-Lucy version. The right radius matters: " +
-            "within about 1 of the true value works, far off does not.",
-        Method.AI to "AI deblur (NAFNet): a neural network trained on real motion " +
-            "blur. For blur that is smeared or streaked in one direction, like a " +
-            "shaky hand or a moving subject. Runs 100% offline on this phone, " +
-            "processes up to 1280 px, and takes a while (progress is shown). " +
-            "Weak on out of focus blur, use a defocus method there.",
-        Method.AI_DEFOCUS to "AI defocus fix (Restormer): a neural network trained " +
-            "on real out of focus photos (the DPDD dataset). One tap, no settings: " +
-            "it infers the blur itself. Measured on a real photo it matches the " +
-            "disk calculation with the perfect radius, without needing the radius. " +
-            "Runs 100% offline, processes up to 1024 px, and is slow (a minute " +
-            "or more on many phones, progress is shown).",
-        Method.AI_SHARPEN to "AI + sharpen: the NAFNet pass first, then a light " +
-            "classical sharpen using the slider strength. Best quality, slowest."
+        Method.CLASSICAL to "Fast detail boost for slight softness. " +
+            "Sharpening, not true deblurring.",
+        Method.MATH to "Pure calculation, Gaussian kernel. For mild softness. " +
+            "Strength 2 or higher runs a second pass.",
+        Method.DEFOCUS to "Pure calculation with the true defocus disk kernel. " +
+            "Drag the radius slider until the edges snap, then Process.",
+        Method.AI to "NAFNet, for motion blur smeared one way (camera shake). " +
+            "Offline, up to 1280 px, slow.",
+        Method.AI_DEFOCUS to "Restormer, trained on real out of focus photos. " +
+            "One tap, no settings. Offline, up to 1024 px, slow.",
+        Method.AI_SHARPEN to "NAFNet pass plus a light sharpen. Slowest."
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -175,6 +159,16 @@ class MainActivity : Activity() {
         saveButton = findViewById(R.id.saveButton)
         processButton = findViewById(R.id.processButton)
         compareButton = findViewById(R.id.compareButton)
+        zoomButton = findViewById(R.id.zoomButton)
+        zoomButton.setOnClickListener {
+            zoomFill = !zoomFill
+            val st = if (zoomFill) ImageView.ScaleType.CENTER_CROP
+                else ImageView.ScaleType.FIT_CENTER
+            preview.scaleType = st
+            beforeView.scaleType = st
+            afterView.scaleType = st
+            zoomButton.text = if (zoomFill) "Zoom: fill (tap for fit)" else "Zoom: fit"
+        }
         slider = findViewById(R.id.strengthSlider)
         radiusLabel = findViewById(R.id.radiusLabel)
         radiusSlider = findViewById(R.id.radiusSlider)
