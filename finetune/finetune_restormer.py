@@ -117,13 +117,22 @@ def jpeg_roundtrip(t, quality):
 # ---------------- data ----------------
 
 def list_pairs(dpdd_train):
+    # DPDD names the centre view and the target differently
+    # (inputC files are even-numbered, targets odd-numbered), so
+    # pairing is by sorted order, exactly as the dataset's own
+    # metadata generation does it. Basename matching yields zero
+    # pairs on the real dataset; that bug bit the first Colab run.
     lq = sorted(glob.glob(os.path.join(dpdd_train, 'inputC', '*.png')) +
                 glob.glob(os.path.join(dpdd_train, 'inputC', '*.jpg')))
+    gt = sorted(glob.glob(os.path.join(dpdd_train, 'target', '*.png')) +
+                glob.glob(os.path.join(dpdd_train, 'target', '*.jpg')))
+    if len(lq) == len(gt) and lq:
+        return list(zip(lq, gt))
     pairs = []
     for f in lq:
-        gt = os.path.join(dpdd_train, 'target', os.path.basename(f))
-        if os.path.exists(gt):
-            pairs.append((f, gt))
+        g = os.path.join(dpdd_train, 'target', os.path.basename(f))
+        if os.path.exists(g):
+            pairs.append((f, g))
     return pairs
 
 
