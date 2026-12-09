@@ -279,6 +279,18 @@ not a bug. One real bug was found and fixed in this version:
 EXIF orientation was ignored at load, so rotated photos
 displayed and saved sideways.
 
+LaKDNet comparison (2026-12-09, at the user's request after
+reviewing the Awesome-Deblurring list): LaKDNet-L (38.4M
+parameters, DPDD 26.25, the stronger checkpoint) was run on
+the same real photo protocol as the Restormer measurements.
+It lost at every radius: radius 6, LaKDNet 27.49 against
+Restormer 28.78; radius 14, 24.74 against 25.03; radius 20,
+22.91 against 23.61. It was also about 3x slower per image on
+the test CPU and its FP32 weights are 154 MB. Its small DPDD
+benchmark edge does not transfer to large uniform defocus on
+a real photo. Not shipped; do not re-test without new
+evidence. Full log: ~/workspace/lakd-test/RESULTS.md.
+
 Criterion status for the chosen model: (a) licence permits private
 local use, with the weights licence caveat recorded above; (b)
 weights are downloadable from the official repo links, although
