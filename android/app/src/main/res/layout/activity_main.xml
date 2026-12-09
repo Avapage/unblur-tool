@@ -148,6 +148,12 @@
                     android:text="AI defocus fix, Restormer (out of focus)" />
 
                 <RadioButton
+                    android:id="@+id/methodDefocusMax"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AI defocus MAX, Restormer + Real-ESRGAN (heaviest blur, very slow)" />
+
+                <RadioButton
                     android:id="@+id/methodAiSharpen"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

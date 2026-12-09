@@ -85,7 +85,7 @@ import kotlin.math.sqrt
  */
 class MainActivity : Activity() {
 
-    private enum class Method { ENHANCE, CLASSICAL, MATH, DEFOCUS, AI, AI_DEFOCUS, AI_SHARPEN }
+    private enum class Method { ENHANCE, CLASSICAL, MATH, DEFOCUS, AI, AI_DEFOCUS, DEFOCUS_MAX, AI_SHARPEN }
 
     private var original: Bitmap? = null
     private var previewSource: Bitmap? = null
@@ -147,6 +147,7 @@ class MainActivity : Activity() {
         Method.DEFOCUS to "Defocus fix (disk calculation)",
         Method.AI to "AI deblur (NAFNet)",
         Method.AI_DEFOCUS to "AI defocus fix (Restormer)",
+        Method.DEFOCUS_MAX to "AI defocus MAX (Restormer + Real-ESRGAN x4plus)",
         Method.AI_SHARPEN to "AI deblur + sharpen (NAFNet)"
     )
 
@@ -154,6 +155,7 @@ class MainActivity : Activity() {
     private val aiModelAsset = "nafnet_gopro_width32_fp16.onnx"
     private val defocusModelAsset = "restormer_defocus_fp16.onnx"
     private val esrganAsset = "realesr_general_x4v3.onnx"
+    private val x4plusAsset = "realesrgan_x4plus_fp16.onnx"
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -196,6 +198,12 @@ class MainActivity : Activity() {
         Method.AI_DEFOCUS to "Restormer, trained on real out of focus photos. " +
             "One tap, no settings. Strongest lane at every blur size tested. " +
             "Offline, up to 2048 px, slow.",
+        Method.DEFOCUS_MAX to "Two models in sequence: Restormer removes the " +
+            "defocus, then Real-ESRGAN x4plus rebuilds texture and the result " +
+            "is resized back. On heavy blur it measured 15 to 20 times the " +
+            "edge energy of Restormer alone, the sharpest looking output in " +
+            "the app, but the finest detail is synthesised, not recovered. " +
+            "Offline, up to 1024 px, very slow.",
         Method.AI_SHARPEN to "NAFNet pass plus a light sharpen. Slowest."
     )
 
@@ -251,6 +259,7 @@ class MainActivity : Activity() {
                 R.id.methodDefocus -> Method.DEFOCUS
                 R.id.methodAi -> Method.AI
                 R.id.methodAiDefocus -> Method.AI_DEFOCUS
+                R.id.methodDefocusMax -> Method.DEFOCUS_MAX
                 R.id.methodAiSharpen -> Method.AI_SHARPEN
                 R.id.methodClassical -> Method.CLASSICAL
                 else -> Method.ENHANCE
@@ -363,7 +372,8 @@ class MainActivity : Activity() {
             saveButton.isEnabled = false
             cancelRequested = false
             val tiledSave = chosen == Method.ENHANCE || chosen == Method.AI ||
-                chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN
+                chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN ||
+                chosen == Method.DEFOCUS_MAX
             if (tiledSave) showProgress(true)
             executor.execute {
                 val out = runMethod(
@@ -511,7 +521,8 @@ class MainActivity : Activity() {
         cancelRequested = false
         setStatus("Processing...")
         val tiled = chosen == Method.ENHANCE || chosen == Method.AI ||
-            chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN
+            chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN ||
+            chosen == Method.DEFOCUS_MAX
         if (tiled) showProgress(true)
         executor.execute {
             val out = runMethod(
@@ -581,6 +592,29 @@ class MainActivity : Activity() {
                     onStatus("AI defocus: tile $done of $total")
                     onProgress(done, total)
                 }
+            }
+            Method.DEFOCUS_MAX -> {
+                // Restormer first (the only lane that recovers
+                // anything at heavy defocus), then the x4plus GAN
+                // rebuilds texture on its output. The SR stage is
+                // fed at most 768 px so its 4x buffers stay bounded;
+                // the result is resized back to the Restormer
+                // output size.
+                val capped = downscale(src, 1024)
+                val restored = runAiModel(capped, defocusModelAsset, 256, 16) { done, total ->
+                    onStatus("AI defocus MAX, Restormer: tile $done of $total")
+                    onProgress(done, total)
+                } ?: return null
+                val srIn = if (max(restored.width, restored.height) > 768) {
+                    downscale(restored, 768)
+                } else {
+                    restored
+                }
+                val sr = runSrModel(srIn, x4plusAsset, 256, 32) { done, total ->
+                    onStatus("AI defocus MAX, Real-ESRGAN: tile $done of $total")
+                    onProgress(done, total)
+                } ?: return null
+                Bitmap.createScaledBitmap(sr, restored.width, restored.height, true)
             }
             Method.AI_SHARPEN -> {
                 val capped = if (fullRes) downscale(src, AI_MAX) else src

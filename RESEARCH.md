@@ -291,6 +291,23 @@ benchmark edge does not transfer to large uniform defocus on
 a real photo. Not shipped; do not re-test without new
 evidence. Full log: ~/workspace/lakd-test/RESULTS.md.
 
+Defocus MAX cascade (v0.10.0): at the user's insistence that
+Restormer alone is not enough, the one remaining stronger
+class was measured: Restormer followed by RealESRGAN x4plus
+(RRDBNet, BSD-3-Clause; FP32 ONNX export sha256 4ed6a45a...,
+converted locally to FP16, 33.7 MB, sha256 d213c132..., and
+verified identical to FP32 on the test metric). At disk
+radius 14 on the standard test photo: blurred edge energy
+(Laplacian variance) 0.000002, Restormer 0.000124, cascade
+0.002633 tiled at full size and 0.001901 via the 50 percent
+route, that is 15 to 21 times Restormer's edge energy, while
+PSNR eased from 25.03 to 24.16 and 24.62. This is the GAN
+signature: synthesised texture that reads as sharpness, not
+recovered detail, and the app labels it that way. Shipped as
+the opt-in AI defocus MAX method (Restormer at up to 1024 px,
+x4plus fed at up to 768 px, result resized back). The plain
+Restormer lane stays the faithful option.
+
 Criterion status for the chosen model: (a) licence permits private
 local use, with the weights licence caveat recorded above; (b)
 weights are downloadable from the official repo links, although

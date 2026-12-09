@@ -89,6 +89,22 @@ jobs:
           echo "a946f7a9397021b9b6b7e71df3d2821b04cc09ff244423b7ca79cb191ce4a00e  android/app/src/main/assets/realesr_general_x4v3.onnx" | sha256sum -c -
           ls -la android/app/src/main/assets
 
+      # RealESRGAN x4plus (RRDBNet, BSD-3-Clause), FP16
+      # conversion made locally from the community FP32 ONNX
+      # export (sha256 4ed6a45a...) and verified lossless
+      # against FP32 on the test photo (identical PSNR and edge
+      # energy at disk radius 14). Stored on models-v1 like the
+      # other converted model.
+      - name: Fetch the Real-ESRGAN x4plus model into the app assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download models-v1 \
+            --pattern "realesrgan_x4plus_fp16.onnx" \
+            --dir android/app/src/main/assets
+          echo "d213c13263a265951229c28aba1eeee28ebc060fc3eeec134dddfc309c8fa9ef  android/app/src/main/assets/realesrgan_x4plus_fp16.onnx" | sha256sum -c -
+          ls -la android/app/src/main/assets
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -141,6 +157,19 @@ jobs:
             app once, then install this one; every update after
             this installs normally. The app stores nothing of
             yours, so uninstalling loses nothing.
+
+            v0.10.0: new AI defocus MAX method for the heaviest
+            blur: Restormer first, then Real-ESRGAN x4plus
+            (RRDBNet, BSD-3-Clause, new model in this version)
+            rebuilds texture on its output. On the test photo at
+            heavy defocus it measured 15 to 20 times the edge
+            energy of Restormer alone, the sharpest looking
+            result the app has produced, at the cost of a small
+            PSNR drop: the finest detail is synthesised, not
+            recovered, and the method says so on its own
+            description line. Up to 1024 px and very slow; the
+            plain Restormer lane remains the faithful option.
+            App size grows by about 34 MB for the new model.
 
             v0.9.0: permanent release signing (see above), the
             screen now names the method and backend that actually
