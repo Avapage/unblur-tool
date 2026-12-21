@@ -40,6 +40,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -139,7 +140,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: LinearProgressIndicator
     private lateinit var cancelButton: Button
     private lateinit var emptyHint: View
-    private lateinit var statusCard: View
+    private lateinit var statusCard: MaterialCardView
+    private lateinit var changeChip: View
     private var previewDownAt: Long = 0L
     private var peeking: Boolean = false
     private val peekRunnable = Runnable {
@@ -310,6 +312,8 @@ class MainActivity : AppCompatActivity() {
         cancelButton = findViewById(R.id.cancelButton)
         emptyHint = findViewById(R.id.emptyHint)
         statusCard = findViewById(R.id.statusCard)
+        changeChip = findViewById(R.id.changeChip)
+        changeChip.setOnClickListener { openPicker() }
         styleMethodLabels()
         cancelButton.setOnClickListener {
             cancelRequested = true
@@ -419,14 +423,14 @@ class MainActivity : AppCompatActivity() {
                 MotionEvent.ACTION_DOWN -> {
                     previewDownAt = event.eventTime
                     peeking = false
-                    preview.postDelayed(peekRunnable, 300)
+                    preview.postDelayed(peekRunnable, 250)
                 }
                 MotionEvent.ACTION_UP -> {
                     preview.removeCallbacks(peekRunnable)
                     if (peeking) {
                         lastResult?.let { preview.setImageBitmap(it) }
                         peeking = false
-                    } else if (event.eventTime - previewDownAt < 300) {
+                    } else if (event.eventTime - previewDownAt < 200) {
                         openPicker()
                     }
                 }
@@ -495,7 +499,7 @@ class MainActivity : AppCompatActivity() {
                                     "to Pictures/UnblurTool"
                             )
                         } else {
-                            setStatus("Failed: ${methodLabels[chosen]} could not run")
+                            setStatus("Failed: ${methodLabels[chosen]} could not run", isError = true)
                         }
                     }
                     saveButton.isEnabled = true
@@ -624,18 +628,37 @@ class MainActivity : AppCompatActivity() {
                 processButton.isEnabled = true
                 compareButton.isEnabled = true
                 zoomButton.isEnabled = true
-                setStatus(
-                    "Ready. Tap Enhance photo, or pick another method " +
-                        "first. Hold the photo to see the original, " +
-                        "tap it to change photo."
-                )
+                changeChip.visibility = View.VISIBLE
+                setStatus("Ready. Pick a method, then Enhance photo.")
             } else {
-                setStatus("Could not load that image")
+                setStatus("Could not load that image", isError = true)
             }
         }
     }
 
-    private fun setStatus(text: String) {
+    private fun setStatus(text: String, isError: Boolean = false) {
+        statusCard.setCardBackgroundColor(
+            MaterialColors.getColor(
+                this,
+                if (isError) {
+                    com.google.android.material.R.attr.colorErrorContainer
+                } else {
+                    com.google.android.material.R.attr.colorSurfaceContainerHigh
+                },
+                Color.GRAY
+            )
+        )
+        statusLabel.setTextColor(
+            MaterialColors.getColor(
+                this,
+                if (isError) {
+                    com.google.android.material.R.attr.colorOnErrorContainer
+                } else {
+                    com.google.android.material.R.attr.colorOnSurface
+                },
+                Color.BLACK
+            )
+        )
         statusCard.visibility = View.VISIBLE
         statusLabel.text = text
     }
@@ -725,10 +748,10 @@ class MainActivity : AppCompatActivity() {
                     }
                     setStatus(
                         "Done: ${methodLabels[chosen]}$backendNote. " +
-                            "Hold the image for the original, or tap Compare."
+                            "Hold the photo for the original."
                     )
                 } else {
-                    setStatus("Failed: ${methodLabels[chosen]} could not run")
+                    setStatus("Failed: ${methodLabels[chosen]} could not run", isError = true)
                 }
             }
         }

@@ -149,6 +149,11 @@ jobs:
           body: |
             Unblur Tool ${{ github.ref_name }}
 
+            v0.11.3: status card anchored above the sticky bar
+            (no layout jump, screen reader announcements, error
+            colours for failures), Save joins Enhance photo in
+            the sticky bar, change-photo chip on the preview,
+            gesture dead zone between tap and hold.
             v0.11.2: UI polish round. Edge-to-edge transparent
             system bars, the preview card is now the photo picker
             (tap to pick or change, hold to peek at the original),
