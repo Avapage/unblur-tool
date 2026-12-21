@@ -1,5 +1,7 @@
 # Unblur Tool: offline photo deblur for Android
 
+![Unblur Tool, free offline Android app to unblur blurry photos on device with AI defocus fix, motion deblur and enhance, no uploads and no internet permission](docs/social-preview.png)
+
 Unblur blurry photos on your phone, fully offline. On-device AI
 defocus fix (Restormer), motion deblur (NAFNet), Real-ESRGAN
 enhance and mathematical deconvolution, with no uploads, no
@@ -21,6 +23,12 @@ desktop deblurring.
 [![Real-ESRGAN](https://img.shields.io/badge/Real--ESRGAN-enhance-455A64)](#android-app)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+[![Latest release](https://img.shields.io/github/v/release/Avapage/unblur-tool?label=latest%20release&color=006A72)](../../releases)
+[![Downloads](https://img.shields.io/github/downloads/Avapage/unblur-tool/total?color=2E7D32)](../../releases)
+[![GitHub stars](https://img.shields.io/github/stars/Avapage/unblur-tool?color=F9A825)](../../stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/Avapage/unblur-tool?color=455A64)](../../commits)
+[![APK size](https://img.shields.io/badge/APK-152%20MB-455A64)](../../releases)
+
 [Android app](#android-app) · [Python CLI](#python-cli) ·
 [How it works](#the-classical-pipeline-v2) ·
 [AI lane](#heavy-blur-ai-lane) · [Research](RESEARCH.md) ·
@@ -35,6 +43,46 @@ never leaves it. Heavy defocus and motion blur get learned
 restoration; mild blur gets exact classical deconvolution; the
 app names the method and backend that actually ran after every
 job instead of falling back silently.
+
+## Features
+
+- **Fix out of focus photos** with Restormer AI defocus
+  deblurring, trained on real defocus pairs (DPDD), plus an
+  AI defocus MAX mode for the heaviest blur.
+- **Remove motion blur** from camera shake with NAFNet.
+- **Enhance soft photos** automatically: a sharpness check picks
+  the working scale, Real-ESRGAN rebuilds detail, output returns
+  at native size.
+- **Mathematical deblur** with no AI: blind blur estimation,
+  Wiener deconvolution and Richardson-Lucy, plus a manual disk
+  kernel mode for defocus.
+- **Before and after comparison**, hold to peek at the original,
+  progress and cancel on every model lane.
+- **Private by construction:** no INTERNET permission, no
+  account, no analytics, originals never overwritten, saved
+  results carry no copied EXIF metadata.
+- **Material 3 interface** with dynamic color and dark mode.
+- **Python CLI** with the same classical engine for desktop
+  batch deblurring.
+
+| Blur problem | Method | Engine | Speed |
+| --- | --- | --- | --- |
+| Slightly soft photo | Enhance | Real-ESRGAN x4 | Slow |
+| Out of focus | AI defocus fix | Restormer | Slow |
+| Heaviest defocus | AI defocus MAX | Restormer + Real-ESRGAN x4plus | Very slow |
+| Camera shake, motion blur | AI deblur | NAFNet | Slow |
+| Mild blur, known size | Mathematical deblur | Wiener + Richardson-Lucy | Medium |
+| Defocus, manual control | Defocus fix | Disk deconvolution | Medium |
+| Quick crispness | Classical sharpen | Multi-scale detail | Fast |
+
+## Download
+
+Get the APK from [GitHub Releases](../../releases): download
+`unblur-tool-vX.Y.Z.apk`, allow installs from your browser if
+Android asks, and open it. Requires Android 8.0 or newer. The
+first launch asks you to accept the terms of use. Updates install
+over older versions from v0.9.0 onward; coming from v0.8.0 or
+older, uninstall once first because the signing key changed.
 
 Two parts:
 
@@ -240,6 +288,52 @@ RESEARCH.md        Model selection research and licence checks
 BENCHMARK.md       Synthetic benchmark, v1 vs v2, AI lane status
 .github/workflows/ CI release build for the APK
 ```
+
+## FAQ
+
+### How do I unblur a photo on Android without uploading it?
+
+Install the APK from Releases, tap the preview to pick the photo,
+choose a method and tap Enhance photo. Everything runs on the
+phone: the app has no INTERNET permission, so uploading is
+impossible rather than merely promised against.
+
+### Can an out of focus photo actually be fixed?
+
+Partly. Heavy defocus destroys fine detail permanently, so no
+tool can recover the original exactly. Restormer reconstructs
+plausible detail learned from real defocus photo pairs, which
+usually turns an unusable photo into a clearly sharper one. The
+app labels synthesised detail honestly instead of pretending the
+original came back.
+
+### What is the difference between defocus blur and motion blur?
+
+Defocus blur spreads every point into a disk because the lens
+focused at the wrong distance. Motion blur smears points along a
+path because the camera or subject moved. They need different
+mathematics, which is why this app ships separate Restormer
+(defocus) and NAFNet (motion) models instead of one generic
+sharpen filter.
+
+### Is Unblur Tool free?
+
+Yes. The app and source are MIT licensed, with no ads, no
+account and no paid tier. Bundled models keep their own open
+licences, listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### Why is the APK about 152 MB?
+
+Four AI models are bundled inside the app so it works fully
+offline: Restormer, NAFNet and two Real-ESRGAN variants. Nothing
+is downloaded at runtime.
+
+### Does it work on iPhone or desktop?
+
+The app is Android only. On desktop, the Python CLI in this
+repository runs the classical deblur engine and an optional
+local AI lane.
 
 ## Legal
 
