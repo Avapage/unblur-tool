@@ -546,23 +546,33 @@
                 android:paddingEnd="14dp"
                 android:paddingBottom="12dp"
                 android:accessibilityLiveRegion="polite"
+                    android:ellipsize="end"
+                    android:maxLines="3"
                     android:text="Pick an image to start"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurface" />
         </com.google.android.material.card.MaterialCardView>
 
     <LinearLayout
+        android:id="@+id/stickyBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="-16dp"
         android:layout_marginTop="12dp"
-        android:orientation="horizontal">
+        android:layout_marginEnd="-16dp"
+        android:background="?attr/colorSurfaceContainer"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/processButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="5dp"
-            android:layout_weight="1.4"
+            android:layout_weight="1"
             android:enabled="false"
             android:minHeight="56dp"
             android:text="Enhance photo"
@@ -574,10 +584,9 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
             style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="5dp"
-            android:layout_weight="1"
             android:enabled="false"
             android:minHeight="56dp"
             android:text="Save"

@@ -149,6 +149,11 @@ jobs:
           body: |
             Unblur Tool ${{ github.ref_name }}
 
+            v0.11.4: sticky bar background bleeds behind the nav
+            bar, loaded preview is hold-to-peek only with a
+            TalkBack peek action, Save wraps content and stays
+            disabled until an enhanced output exists, status
+            announcements on stage changes only, capped height.
             v0.11.3: status card anchored above the sticky bar
             (no layout jump, screen reader announcements, error
             colours for failures), Save joins Enhance photo in

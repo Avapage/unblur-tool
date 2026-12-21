@@ -26,6 +26,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
@@ -275,11 +277,13 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(R.layout.activity_main)
         val root = findViewById<View>(R.id.rootLayout)
+        val stickyBar = findViewById<View>(R.id.stickyBar)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val side = (16 * resources.displayMetrics.density).toInt()
             val edge = (12 * resources.displayMetrics.density).toInt()
-            v.setPadding(side, bars.top + edge, side, bars.bottom + edge)
+            v.setPadding(side, bars.top + edge, side, 0)
+            stickyBar.setPadding(side, edge, side, bars.bottom + edge)
             insets
         }
 
@@ -416,25 +420,45 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Tap the preview to pick a photo; hold it after
-        // processing to peek at the original.
+        // Empty state: tap the preview to pick a photo. Loaded:
+        // hold to peek at the original, nothing else; replacing
+        // the photo is the Change photo chip's job.
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var downX = 0f
+        var downY = 0f
+        var gestureCancelled = false
         preview.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     previewDownAt = event.eventTime
+                    downX = event.x
+                    downY = event.y
+                    gestureCancelled = false
                     peeking = false
-                    preview.postDelayed(peekRunnable, 250)
+                    preview.postDelayed(peekRunnable, 300)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!gestureCancelled &&
+                        (kotlin.math.abs(event.x - downX) > touchSlop ||
+                            kotlin.math.abs(event.y - downY) > touchSlop)
+                    ) {
+                        gestureCancelled = true
+                        preview.removeCallbacks(peekRunnable)
+                    }
                 }
                 MotionEvent.ACTION_UP -> {
                     preview.removeCallbacks(peekRunnable)
                     if (peeking) {
                         lastResult?.let { preview.setImageBitmap(it) }
                         peeking = false
-                    } else if (event.eventTime - previewDownAt < 200) {
+                    } else if (!gestureCancelled && previewSource == null &&
+                        event.eventTime - previewDownAt < 300
+                    ) {
                         openPicker()
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    gestureCancelled = true
                     preview.removeCallbacks(peekRunnable)
                     if (peeking) {
                         lastResult?.let { preview.setImageBitmap(it) }
@@ -443,6 +467,41 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             true
+        }
+        // TalkBack equivalent of hold-to-peek.
+        preview.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(
+                host: View,
+                info: AccessibilityNodeInfo
+            ) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                if (lastResult != null) {
+                    info.addAction(
+                        AccessibilityNodeInfo.AccessibilityAction(
+                            R.id.peek_action,
+                            if (peeking) "Show result" else "Peek at original"
+                        )
+                    )
+                }
+            }
+
+            override fun performAccessibilityAction(
+                host: View,
+                action: Int,
+                args: Bundle?
+            ): Boolean {
+                if (action == R.id.peek_action) {
+                    if (peeking) {
+                        lastResult?.let { preview.setImageBitmap(it) }
+                        peeking = false
+                    } else {
+                        previewSource?.let { preview.setImageBitmap(it) }
+                        peeking = true
+                    }
+                    return true
+                }
+                return super.performAccessibilityAction(host, action, args)
+            }
         }
 
         slider.addOnChangeListener { _, value, fromUser ->
@@ -487,7 +546,7 @@ class MainActivity : AppCompatActivity() {
                     src, chosen, strength, fullRes = true,
                     onProgress = { d, t -> reportProgress(d, t) }
                 ) { text ->
-                    mainHandler.post { setStatus(text) }
+                    mainHandler.post { setStatus(text, announce = false) }
                 }
                 mainHandler.post {
                     if (tiledSave) showProgress(false)
@@ -624,7 +683,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 preview.setImageBitmap(previewSource)
                 emptyHint.visibility = View.GONE
-                saveButton.isEnabled = true
+                saveButton.isEnabled = false
                 processButton.isEnabled = true
                 compareButton.isEnabled = true
                 zoomButton.isEnabled = true
@@ -636,7 +695,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setStatus(text: String, isError: Boolean = false) {
+    private fun setStatus(
+        text: String,
+        isError: Boolean = false,
+        announce: Boolean = true
+    ) {
+        statusLabel.accessibilityLiveRegion = if (announce) {
+            View.ACCESSIBILITY_LIVE_REGION_POLITE
+        } else {
+            View.ACCESSIBILITY_LIVE_REGION_NONE
+        }
         statusCard.setCardBackgroundColor(
             MaterialColors.getColor(
                 this,
@@ -723,7 +791,7 @@ class MainActivity : AppCompatActivity() {
                 src, chosen, strength, fullRes = false, fast = fast,
                 onProgress = { d, t -> if (gen == jobGen) reportProgress(d, t) }
             ) { text ->
-                if (gen == jobGen) mainHandler.post { setStatus(text) }
+                if (gen == jobGen) mainHandler.post { setStatus(text, announce = false) }
             }
             mainHandler.post {
                 if (tiled) showProgress(false)
@@ -740,6 +808,7 @@ class MainActivity : AppCompatActivity() {
                     // by mistake.
                     resultKey = if (fast) null else keyFor(chosen, strength)
                     preview.setImageBitmap(out)
+                    saveButton.isEnabled = true
                     if (compareOn) afterView.setImageBitmap(out)
                     val backendNote = if (tiled && aiBackend.isNotEmpty()) {
                         " on $aiBackend"
