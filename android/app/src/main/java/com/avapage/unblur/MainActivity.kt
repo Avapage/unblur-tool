@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.ContentValues
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -319,6 +320,19 @@ class MainActivity : AppCompatActivity() {
         changeChip = findViewById(R.id.changeChip)
         changeChip.setOnClickListener { openPicker() }
         styleMethodLabels()
+        val pillTint = ColorStateList.valueOf(
+            MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh,
+                Color.GRAY
+            )
+        )
+        for (id in listOf(
+            R.id.offlinePill, R.id.beforeLabel,
+            R.id.afterLabel, R.id.changeChip
+        )) {
+            findViewById<TextView>(id).backgroundTintList = pillTint
+        }
         cancelButton.setOnClickListener {
             cancelRequested = true
             jobGen++
@@ -629,16 +643,16 @@ class MainActivity : AppCompatActivity() {
         )
         val labels = listOf(
             R.id.methodEnhance to
-                ("Enhance (automatic)" to
-                    "Real-ESRGAN x4 rebuild, slow, same size out"),
+                ("Enhance" to
+                    "Automatic, Real-ESRGAN, slow, native size out"),
             R.id.methodClassical to
                 ("Classical sharpen" to "Fast, manual strength slider"),
             R.id.methodMath to
                 ("Mathematical deblur" to
                     "Calculation, Gaussian kernel, medium speed"),
             R.id.methodDefocus to
-                ("Defocus fix (manual)" to
-                    "Disk kernel, drag the radius to match the blur"),
+                ("Defocus fix" to
+                    "Manual disk kernel, drag radius to match blur"),
             R.id.methodAi to
                 ("AI deblur, NAFNet" to
                     "Heavy motion blur, slow, up to 1280 px"),
@@ -683,6 +697,16 @@ class MainActivity : AppCompatActivity() {
                 }
                 preview.setImageBitmap(previewSource)
                 emptyHint.visibility = View.GONE
+                (previewBox.layoutParams as LinearLayout.LayoutParams)
+                    .weight = 1.4f
+                (previewBox as MaterialCardView).strokeColor =
+                    MaterialColors.getColor(
+                        this,
+                        com.google.android.material.R.attr
+                            .colorOutlineVariant,
+                        Color.GRAY
+                    )
+                previewBox.requestLayout()
                 saveButton.isEnabled = false
                 processButton.isEnabled = true
                 compareButton.isEnabled = true

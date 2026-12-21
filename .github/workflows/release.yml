@@ -149,6 +149,9 @@ jobs:
           body: |
             Unblur Tool ${{ github.ref_name }}
 
+            v0.11.5: single dashed border empty state that grows
+            on load, scroll fade and scrollbar cue, dynamic tint
+            on all pills, consistent method titles.
             v0.11.4: sticky bar background bleeds behind the nav
             bar, loaded preview is hold-to-peek only with a
             TalkBack peek action, Save wraps content and stays
