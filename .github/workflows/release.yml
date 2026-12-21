@@ -149,6 +149,13 @@ jobs:
           body: |
             Unblur Tool ${{ github.ref_name }}
 
+            v0.11.2: UI polish round. Edge-to-edge transparent
+            system bars, the preview card is now the photo picker
+            (tap to pick or change, hold to peek at the original),
+            bundled sample photo, two-line method labels with
+            speed and size cues, status card hidden until needed
+            and tinted by dynamic color, sticky Enhance photo
+            button in the thumb zone, one corner radius system.
             v0.11.1: legal pack. Privacy policy, terms of use,
             third-party licence notices and security policy in the
             repo, plus a Privacy and licenses screen in the app.

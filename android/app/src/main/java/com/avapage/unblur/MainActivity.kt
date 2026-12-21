@@ -15,7 +15,12 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.app.AlertDialog
+import android.content.res.Configuration
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -25,12 +30,18 @@ import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
 import java.io.OutputStream
@@ -128,6 +139,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: LinearProgressIndicator
     private lateinit var cancelButton: Button
     private lateinit var emptyHint: View
+    private lateinit var statusCard: View
+    private var previewDownAt: Long = 0L
+    private var peeking: Boolean = false
+    private val peekRunnable = Runnable {
+        val src = previewSource
+        if (src != null && lastResult != null) {
+            preview.setImageBitmap(src)
+            peeking = true
+        }
+    }
 
     private var blurRadius: Double = 5.0
 
@@ -240,7 +261,25 @@ class MainActivity : AppCompatActivity() {
         // themes.xml covers everything older.
         DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        val night = (resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
         setContentView(R.layout.activity_main)
+        val root = findViewById<View>(R.id.rootLayout)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val side = (16 * resources.displayMetrics.density).toInt()
+            val edge = (12 * resources.displayMetrics.density).toInt()
+            v.setPadding(side, bars.top + edge, side, bars.bottom + edge)
+            insets
+        }
 
         preview = findViewById(R.id.preview)
         previewBox = findViewById(R.id.previewBox)
@@ -270,6 +309,8 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         cancelButton = findViewById(R.id.cancelButton)
         emptyHint = findViewById(R.id.emptyHint)
+        statusCard = findViewById(R.id.statusCard)
+        styleMethodLabels()
         cancelButton.setOnClickListener {
             cancelRequested = true
             jobGen++
@@ -284,12 +325,16 @@ class MainActivity : AppCompatActivity() {
                 .show()
         }
 
-        findViewById<Button>(R.id.pickButton).setOnClickListener {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "image/*"
+        findViewById<Button>(R.id.sampleButton).setOnClickListener {
+            setStatus("Loading sample photo...")
+            executor.execute {
+                val bmp = try {
+                    assets.open("sample.jpg").use { BitmapFactory.decodeStream(it) }
+                } catch (e: Exception) {
+                    null
+                }
+                onImageLoaded(bmp)
             }
-            startActivityForResult(intent, pickCode)
         }
 
         val group = findViewById<RadioGroup>(R.id.methodGroup)
@@ -367,15 +412,30 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Hold the preview to peek at the original.
+        // Tap the preview to pick a photo; hold it after
+        // processing to peek at the original.
         preview.setOnTouchListener { _, event ->
-            val result = lastResult
-            val src = previewSource
-            if (result != null && src != null) {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> preview.setImageBitmap(src)
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                        preview.setImageBitmap(result)
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    previewDownAt = event.eventTime
+                    peeking = false
+                    preview.postDelayed(peekRunnable, 300)
+                }
+                MotionEvent.ACTION_UP -> {
+                    preview.removeCallbacks(peekRunnable)
+                    if (peeking) {
+                        lastResult?.let { preview.setImageBitmap(it) }
+                        peeking = false
+                    } else if (event.eventTime - previewDownAt < 300) {
+                        openPicker()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    preview.removeCallbacks(peekRunnable)
+                    if (peeking) {
+                        lastResult?.let { preview.setImageBitmap(it) }
+                        peeking = false
+                    }
                 }
             }
             true
@@ -484,32 +544,99 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 null
             }
-            mainHandler.post {
-                if (bmp != null) {
-                    original = downscale(bmp, FULL_MAX)
-                    previewSource = downscale(original!!, PREVIEW_MAX)
-                    lastResult = null
-                    resultKey = null
-                    if (compareOn) {
-                        compareOn = false
-                        previewBox.visibility = View.VISIBLE
-                        compareRow.visibility = View.GONE
-                        compareButton.text = "Compare"
-                    }
-                    preview.setImageBitmap(previewSource)
-                    emptyHint.visibility = View.GONE
-                    saveButton.isEnabled = true
-                    processButton.isEnabled = true
-                    compareButton.isEnabled = true
-                    setStatus("Ready. Tap Enhance, or pick another method first. Hold the image to see the original.")
-                } else {
-                    setStatus("Could not load that image")
+            onImageLoaded(bmp)
+        }
+    }
+
+    private fun openPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, pickCode)
+    }
+
+    /** Two-line method labels: plain title, muted subtitle with
+     *  the speed and size expectations up front. */
+    private fun styleMethodLabels() {
+        val muted = MaterialColors.getColor(
+            this,
+            com.google.android.material.R.attr.colorOnSurfaceVariant,
+            Color.GRAY
+        )
+        val labels = listOf(
+            R.id.methodEnhance to
+                ("Enhance (automatic)" to
+                    "Real-ESRGAN x4 rebuild, slow, same size out"),
+            R.id.methodClassical to
+                ("Classical sharpen" to "Fast, manual strength slider"),
+            R.id.methodMath to
+                ("Mathematical deblur" to
+                    "Calculation, Gaussian kernel, medium speed"),
+            R.id.methodDefocus to
+                ("Defocus fix (manual)" to
+                    "Disk kernel, drag the radius to match the blur"),
+            R.id.methodAi to
+                ("AI deblur, NAFNet" to
+                    "Heavy motion blur, slow, up to 1280 px"),
+            R.id.methodAiDefocus to
+                ("AI defocus fix, Restormer" to
+                    "Out of focus, slow, up to 2048 px"),
+            R.id.methodDefocusMax to
+                ("AI defocus MAX" to
+                    "Restormer + Real-ESRGAN, very slow, up to 1024 px"),
+            R.id.methodAiSharpen to
+                ("AI + sharpen" to "NAFNet plus sharpen, slowest")
+        )
+        for ((id, pair) in labels) {
+            val (title, subtitle) = pair
+            val text = SpannableStringBuilder(title)
+                .append("\n")
+                .append(subtitle)
+            text.setSpan(
+                RelativeSizeSpan(0.82f), title.length + 1, text.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            text.setSpan(
+                ForegroundColorSpan(muted), title.length + 1, text.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            findViewById<RadioButton>(id).text = text
+        }
+    }
+
+    private fun onImageLoaded(bmp: Bitmap?) {
+        mainHandler.post {
+            if (bmp != null) {
+                original = downscale(bmp, FULL_MAX)
+                previewSource = downscale(original!!, PREVIEW_MAX)
+                lastResult = null
+                resultKey = null
+                if (compareOn) {
+                    compareOn = false
+                    previewBox.visibility = View.VISIBLE
+                    compareRow.visibility = View.GONE
+                    compareButton.text = "Compare"
                 }
+                preview.setImageBitmap(previewSource)
+                emptyHint.visibility = View.GONE
+                saveButton.isEnabled = true
+                processButton.isEnabled = true
+                compareButton.isEnabled = true
+                zoomButton.isEnabled = true
+                setStatus(
+                    "Ready. Tap Enhance photo, or pick another method " +
+                        "first. Hold the photo to see the original, " +
+                        "tap it to change photo."
+                )
+            } else {
+                setStatus("Could not load that image")
             }
         }
     }
 
     private fun setStatus(text: String) {
+        statusCard.visibility = View.VISIBLE
         statusLabel.text = text
     }
 
