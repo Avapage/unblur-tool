@@ -149,10 +149,12 @@ jobs:
           body: |
             Unblur Tool ${{ github.ref_name }}
 
-            v0.11.0: Material 3 UI redesign. Dynamic color, cards,
-            sliders, segmented scale picker, new launcher icon,
-            dark mode follows the system. Same methods, same
-            models, still 100% offline with no INTERNET permission.
+            v0.11.1: legal pack. Privacy policy, terms of use,
+            third-party licence notices and security policy in the
+            repo, plus a Privacy and licenses screen in the app.
+            v0.11.0: Material 3 UI redesign, dynamic color, cards,
+            sliders, new launcher icon. Same methods and models,
+            still 100% offline with no INTERNET permission.
 
             Installs over v0.9.0 and newer. Coming from v0.8.0 or
             older, uninstall once first (signing key changed in

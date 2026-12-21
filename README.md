@@ -13,7 +13,7 @@ desktop deblurring.
 [![Python CLI](https://img.shields.io/badge/Python-CLI-3776AB?logo=python&logoColor=white)](#python-cli)
 [![APK releases](https://img.shields.io/badge/APK-GitHub%20Releases-006A72?logo=github&logoColor=white)](../../releases)
 
-[![100% offline](https://img.shields.io/badge/100%25-offline-2E7D32)](#android-app)
+[![100% offline](https://img.shields.io/badge/100%25-offline-2E7D32)](PRIVACY.md)
 [![No INTERNET permission](https://img.shields.io/badge/no-INTERNET%20permission-C62828)](#android-app)
 [![On-device AI](https://img.shields.io/badge/AI-on%20device-6A1B9A)](#heavy-blur-ai-lane)
 [![Restormer](https://img.shields.io/badge/Restormer-defocus-455A64)](#heavy-blur-ai-lane)
@@ -240,6 +240,19 @@ RESEARCH.md        Model selection research and licence checks
 BENCHMARK.md       Synthetic benchmark, v1 vs v2, AI lane status
 .github/workflows/ CI release build for the APK
 ```
+
+## Legal
+
+- [Privacy Policy](PRIVACY.md): no data collection, no INTERNET
+  permission, everything on device.
+- [Terms of Use](TERMS.md): your images are your responsibility,
+  AI output is plausible detail rather than proof, no warranty.
+- [Third-Party Notices](THIRD_PARTY_NOTICES.md): bundled model
+  and library licences with full texts (Restormer and NAFNet MIT,
+  Real-ESRGAN BSD 3-Clause, ONNX Runtime MIT, Material and
+  AndroidX Apache 2.0).
+- [Security Policy](SECURITY.md): supported versions, reporting,
+  and the release signing certificate fingerprint.
 
 ## License
 

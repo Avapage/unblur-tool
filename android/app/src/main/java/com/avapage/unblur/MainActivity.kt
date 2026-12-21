@@ -14,6 +14,7 @@ import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -143,6 +144,29 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var aiBackend: String = ""
 
+    private val LEGAL_NOTICE = """
+        Privacy: this app collects no data. It declares no
+        permissions, contains no network code, and processes every
+        photo on this device. Saved results are new files in
+        Pictures/UnblurTool; originals are never modified, and
+        saved files do not copy the original EXIF metadata.
+
+        Your responsibility: only process images you have the
+        right to process. AI methods reconstruct plausible detail,
+        not proven detail, so output is not an authentic record
+        and must not be used as forensic, medical or legal
+        evidence.
+
+        Licenses: this app is MIT licensed. Bundled AI models:
+        Restormer (Zamir et al., MIT), NAFNet (Chen et al., MIT),
+        Real-ESRGAN (Wang et al., BSD 3-Clause). Libraries: ONNX
+        Runtime (Microsoft, MIT), Material Components and
+        AndroidX (Apache 2.0), Kotlin (Apache 2.0). Full texts:
+        THIRD_PARTY_NOTICES.md in the project repository.
+
+        Provided "as is", without warranty of any kind.
+    """.trimIndent()
+
     private val methodLabels = mapOf(
         Method.ENHANCE to "Enhance (Real-ESRGAN x4)",
         Method.CLASSICAL to "Classical sharpen",
@@ -250,6 +274,14 @@ class MainActivity : AppCompatActivity() {
             cancelRequested = true
             jobGen++
             setStatus("Cancelling...")
+        }
+
+        findViewById<Button>(R.id.legalButton).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Privacy and licenses")
+                .setMessage(LEGAL_NOTICE)
+                .setPositiveButton("Close", null)
+                .show()
         }
 
         findViewById<Button>(R.id.pickButton).setOnClickListener {

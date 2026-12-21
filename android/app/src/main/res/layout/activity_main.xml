@@ -520,6 +520,15 @@
                 android:text="Save deblurred image"
                 app:cornerRadius="16dp"
                 app:icon="@drawable/ic_save" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/legalButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="48dp"
+                android:text="Privacy and open source licenses" />
         </LinearLayout>
     </ScrollView>
 
