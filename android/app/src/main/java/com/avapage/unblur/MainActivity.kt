@@ -170,6 +170,66 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var aiBackend: String = ""
 
+    private val TERMS_VERSION = 1
+
+    private val TERMS_SUMMARY = """
+        By tapping I agree you accept the Terms of Use and Privacy
+        Policy of Unblur Tool:
+
+        1. Only process images you have the right to process,
+        including consent of identifiable people where required.
+        2. AI methods reconstruct plausible detail, not proven
+        detail. Output is not an authentic record and must not be
+        used as forensic, medical or legal evidence.
+        3. The app collects no data, declares no permissions and
+        works fully offline on this device.
+        4. Provided "as is", without warranty. Keep your
+        originals; they are never overwritten.
+
+        Full texts: tap Full terms, or see TERMS.md and
+        PRIVACY.md in the project repository.
+    """.trimIndent()
+
+    private val TERMS_FULL = """
+        1. Licence. The source code is MIT licensed. Bundled
+        models and libraries keep their own licences (Restormer
+        and NAFNet MIT, Real-ESRGAN BSD 3-Clause, ONNX Runtime
+        MIT, Material and AndroidX Apache 2.0), listed in
+        THIRD_PARTY_NOTICES.md and the in-app Privacy and
+        licenses screen.
+
+        2. Your images, your responsibility. You may only process
+        images you have the right to process, including consent
+        of identifiable people pictured where the law requires
+        it. You are responsible for complying with all laws that
+        apply to your use and output.
+
+        3. Output limits. Deblurring cannot recover information
+        that blur destroyed. Classical methods invert a blur
+        model; AI methods reconstruct plausible detail that may
+        not have been in the scene. Do not present output as an
+        authentic record or use it for forensic, medical, legal
+        or journalistic evidence.
+
+        4. Privacy. No data is collected, no account exists, the
+        app declares no INTERNET permission and contains no
+        network code. Photos are processed on this device.
+        Saved results are new files and do not copy the original
+        EXIF metadata.
+
+        5. No warranty, limited liability. Provided "as is"
+        without warranty of any kind. To the maximum extent
+        permitted by law the developer is not liable for claims
+        or damages arising from use of the software or output.
+
+        6. Trademarks belong to their owners; mention is for
+        attribution only, not endorsement.
+
+        7. These terms are governed by the laws of Indonesia.
+        The current full version lives in TERMS.md and
+        PRIVACY.md in the project repository.
+    """.trimIndent()
+
     private val LEGAL_NOTICE = """
         Privacy: this app collects no data. It declares no
         permissions, contains no network code, and processes every
@@ -346,6 +406,7 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Close", null)
                 .show()
         }
+        requireTermsAcceptance()
 
         findViewById<Button>(R.id.sampleButton).setOnClickListener {
             setStatus("Loading sample photo...")
@@ -623,6 +684,34 @@ class MainActivity : AppCompatActivity() {
             }
             onImageLoaded(bmp)
         }
+    }
+
+    /** First-launch consent: the app cannot be used until the
+     *  terms are accepted. Acceptance is stored with a version
+     *  number, so a material terms change re-prompts. Declining
+     *  closes the app. */
+    private fun requireTermsAcceptance() {
+        val prefs = getSharedPreferences("legal", MODE_PRIVATE)
+        if (prefs.getInt("terms_accepted_version", 0) >= TERMS_VERSION) {
+            return
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Terms of use")
+            .setMessage(TERMS_SUMMARY)
+            .setCancelable(false)
+            .setPositiveButton("I agree") { _, _ ->
+                prefs.edit()
+                    .putInt("terms_accepted_version", TERMS_VERSION)
+                    .apply()
+            }
+            .setNegativeButton("Decline") { _, _ -> finish() }
+            .setNeutralButton("Full terms", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                .setOnClickListener { dialog.setMessage(TERMS_FULL) }
+        }
+        dialog.show()
     }
 
     private fun openPicker() {

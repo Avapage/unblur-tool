@@ -11,8 +11,8 @@ android {
         applicationId 'com.avapage.unblur'
         minSdk 26
         targetSdk 34
-        versionCode 19
-        versionName '0.11.5'
+        versionCode 20
+        versionName '0.11.6'
         ndk {
             // ONNX Runtime ships x86 libs too; phones are ARM, and
             // filtering keeps the APK much smaller.

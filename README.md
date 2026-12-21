@@ -245,7 +245,9 @@ BENCHMARK.md       Synthetic benchmark, v1 vs v2, AI lane status
 
 - [Privacy Policy](PRIVACY.md): no data collection, no INTERNET
   permission, everything on device.
-- [Terms of Use](TERMS.md): your images are your responsibility,
+- [Terms of Use](TERMS.md): accepted in the app on first launch
+  before anything can be processed; your images are your
+  responsibility,
   AI output is plausible detail rather than proof, no warranty.
 - [Third-Party Notices](THIRD_PARTY_NOTICES.md): bundled model
   and library licences with full texts (Restormer and NAFNet MIT,
