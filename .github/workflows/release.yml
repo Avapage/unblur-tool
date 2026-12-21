@@ -149,128 +149,14 @@ jobs:
           body: |
             Unblur Tool ${{ github.ref_name }}
 
-            This APK is the release build, signed with the
-            project's permanent keystore (new in v0.9.0, stored
-            as GitHub secrets). IMPORTANT: because the signing key
-            changed, Android will refuse to install this over a
-            v0.8.0 or older debug signed build. Uninstall the old
-            app once, then install this one; every update after
-            this installs normally. The app stores nothing of
-            yours, so uninstalling loses nothing.
+            v0.11.0: Material 3 UI redesign. Dynamic color, cards,
+            sliders, segmented scale picker, new launcher icon,
+            dark mode follows the system. Same methods, same
+            models, still 100% offline with no INTERNET permission.
 
-            v0.10.0: new AI defocus MAX method for the heaviest
-            blur: Restormer first, then Real-ESRGAN x4plus
-            (RRDBNet, BSD-3-Clause, new model in this version)
-            rebuilds texture on its output. On the test photo at
-            heavy defocus it measured 15 to 20 times the edge
-            energy of Restormer alone, the sharpest looking
-            result the app has produced, at the cost of a small
-            PSNR drop: the finest detail is synthesised, not
-            recovered, and the method says so on its own
-            description line. Up to 1024 px and very slow; the
-            plain Restormer lane remains the faithful option.
-            App size grows by about 34 MB for the new model.
-
-            v0.9.0: permanent release signing (see above), the
-            screen now names the method and backend that actually
-            ran after every job (no silent fallbacks: if NNAPI is
-            unavailable the result line says CPU), and the README
-            was brought up to date with the app as it actually is.
-
-            v0.8.0: new main mode, Enhance (automatic). Pick a
-            photo, tap Enhance: a sharpness check picks the
-            working scale (50%, or 35% for very soft photos,
-            override under the scale options), Real-ESRGAN x4
-            (general x4v3, BSD-3-Clause, new in this version)
-            rebuilds detail in blended tiles, and the result is
-            resized back to the exact original size and saved
-            as a new file. Also in this version: EXIF orientation
-            is honoured (rotated photos no longer display and
-            save sideways, a real bug in earlier versions), a
-            progress bar and a cancel button for the model
-            lanes, and the NAFNet lane audited end to end (it
-            was correct; it is a motion blur model, which is why
-            it never changed defocused photos). All previous
-            methods remain under the same list. Still no INTERNET
-            permission, everything runs on the phone. App size
-            grows by about 5 MB for the new model.
-
-            v0.7.0: defocus research round. Large blur testing
-            (disk radius 14, 20, 26, the manual focus error
-            range) showed the disk calculation collapses there
-            while Restormer keeps gaining, and every stacking
-            trick on top of Restormer (second pass, flip
-            averaging, sharpening finish, residual disk pass)
-            scored at or below the single pass, so none shipped.
-            What shipped: the AI defocus lane now processes up
-            to 2048 px instead of 1024, so big photos keep more
-            of their surviving detail instead of being downscaled
-            before deblurring, and the manual defocus method is
-            labelled honestly as a mild to moderate blur tool.
-
-            v0.6.2: Save no longer reprocesses. When the current
-            method and settings match the last Process run, Save
-            writes that processed result directly instead of
-            running the whole pipeline again from zero. If the
-            settings changed since the run, Save processes first
-            as before. Trade off: the instantly saved result is
-            the processed preview resolution (up to 1024 px).
-
-            v0.6.1: layout fix. The controls now live in their
-            own scroll area, so the image preview keeps a large
-            fixed share of the screen instead of being squeezed
-            small by the method list and the long descriptions.
-            Descriptions are one or two short lines each, and a
-            Zoom button toggles the preview between fit and fill
-            so the difference is easier to see.
-
-            v0.6.0: two dedicated defocus lanes, because out of
-            focus blur is a disk kernel and the Gaussian methods
-            cannot invert it (measured: no gain at strong
-            defocus). AI defocus fix (Restormer, trained on real
-            defocus photos) needs no settings and matched the
-            perfect disk calculation in tests (radius 6 blur:
-            26.72 to 28.78 dB). Defocus fix (manual) deconvolves
-            with the true disk kernel: drag the new blur radius
-            slider with its fast preview until the edges snap,
-            then Process runs the full version.
-
-            v0.5.0: stronger mathematical method and symptom based
-            method descriptions. Strength 2 or higher now runs a
-            second deep deconvolution pass (measured: Gaussian
-            blur 3.5 improved +0.8 dB with two passes against
-            +0.3 dB with one), and the blur estimator range was
-            widened to sigma 6. Method descriptions now say which
-            blur symptom each method is for: soft everywhere
-            (out of focus) versus smeared in one direction
-            (camera shake).
-
-            v0.4.0: before and after comparison (split view, plus
-            hold the preview to see the original), and a fourth
-            method, Mathematical deblur: pure calculation, no AI.
-            It estimates the blur kernel and noise, then inverts
-            the blur with Wiener deconvolution and
-            Richardson-Lucy iterations, edge masked to avoid
-            ringing. Validated on a real photo: Gaussian blur 2.5
-            improved PSNR 27.60 to 28.61, Gaussian 1.5 improved
-            30.18 to 31.49. Best for defocus blur; the AI method
-            stays best for motion blur.
-
-            v0.3.0: the AI model is now bundled and working inside
-            the app. The release workflow fetches the NAFNet GoPro
-            width32 FP16 weights (sha256 pinned) into the APK, and
-            the app runs them on device with ONNX Runtime, tiled,
-            NNAPI attempted with CPU fallback, 100% offline. Pick
-            the method in the app: Classical sharpen (fast), AI
-            deblur (heavy motion blur), or AI + sharpen. The
-            classical pipeline was also strengthened so the slider
-            change is plainly visible.
-
-            v0.2.1 responsiveness fix: decoding and all pixel work
-            run on a background thread instead of the UI thread,
-            the preview processes a 1024 px copy (full resolution
-            only on Save), and the strength slider is debounced so
-            dragging it no longer freezes the app.
+            Installs over v0.9.0 and newer. Coming from v0.8.0 or
+            older, uninstall once first (signing key changed in
+            v0.9.0).
 
       - name: Upload the APK as a workflow artifact (manual runs)
         if: "!startsWith(github.ref, 'refs/tags/')"

@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- soft blurred dot, bottom left -->
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.35"
+        android:pathData="M22,76 a12,12 0,1 1,24 0 a12,12 0,1 1,-24 0"/>
+    <!-- main sparkle: the sharpened result -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,24 L61,47 L84,54 L61,61 L54,84 L47,61 L24,54 L47,47 Z"/>
+    <!-- small sparkle, top right -->
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.85"
+        android:pathData="M80,20 L82.5,27.5 L90,30 L82.5,32.5 L80,40 L77.5,32.5 L70,30 L77.5,27.5 Z"/>
+</vector>

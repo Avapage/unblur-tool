@@ -1,18 +1,50 @@
-# Unblur Tool
+# Unblur Tool: offline photo deblur for Android
 
-A generic, open source image deblur and sharpening tool.
-Everything runs locally: a classical signal processing pipeline for
-mild and moderate blur, and an optional local AI lane (NAFNet) for
-heavy blur. No cloud APIs, no external generative services.
+Unblur blurry photos on your phone, fully offline. On-device AI
+defocus fix (Restormer), motion deblur (NAFNet), Real-ESRGAN
+enhance and mathematical deconvolution, with no uploads, no
+account and no INTERNET permission. Also a Python CLI engine for
+desktop deblurring.
+
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](android/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-1.9-7F52FF?logo=kotlin&logoColor=white)](android/)
+[![Material 3](https://img.shields.io/badge/Material%203-dynamic%20color-757575?logo=materialdesign&logoColor=white)](android/)
+[![ONNX Runtime 1.22](https://img.shields.io/badge/ONNX%20Runtime-1.22-005CED?logo=onnx&logoColor=white)](https://onnxruntime.ai/)
+[![Python CLI](https://img.shields.io/badge/Python-CLI-3776AB?logo=python&logoColor=white)](#python-cli)
+[![APK releases](https://img.shields.io/badge/APK-GitHub%20Releases-006A72?logo=github&logoColor=white)](../../releases)
+
+[![100% offline](https://img.shields.io/badge/100%25-offline-2E7D32)](#android-app)
+[![No INTERNET permission](https://img.shields.io/badge/no-INTERNET%20permission-C62828)](#android-app)
+[![On-device AI](https://img.shields.io/badge/AI-on%20device-6A1B9A)](#heavy-blur-ai-lane)
+[![Restormer](https://img.shields.io/badge/Restormer-defocus-455A64)](#heavy-blur-ai-lane)
+[![NAFNet](https://img.shields.io/badge/NAFNet-motion%20blur-455A64)](#heavy-blur-ai-lane)
+[![Real-ESRGAN](https://img.shields.io/badge/Real--ESRGAN-enhance-455A64)](#android-app)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[Android app](#android-app) · [Python CLI](#python-cli) ·
+[How it works](#the-classical-pipeline-v2) ·
+[AI lane](#heavy-blur-ai-lane) · [Research](RESEARCH.md) ·
+[Benchmark](BENCHMARK.md)
+
+## Why
+
+Most unblur apps upload your photo to a server. This one cannot:
+the Android app declares no INTERNET permission and contains no
+network code, so every model runs on the phone and the photo
+never leaves it. Heavy defocus and motion blur get learned
+restoration; mild blur gets exact classical deconvolution; the
+app names the method and backend that actually ran after every
+job instead of falling back silently.
 
 Two parts:
 
 1. A Python CLI engine (numpy + Pillow, optional torch or
    onnxruntime for the AI lane).
-2. An Android app (Kotlin, single activity) with ONNX Runtime
-   for Android and three bundled on device models: Real-ESRGAN
-   x4 (main Enhance mode), Restormer (defocus) and NAFNet
-   (motion blur). The models are fetched by CI into the APK
+2. An Android app (Kotlin, single activity, Material 3 UI with
+   dynamic color) with ONNX Runtime for Android and four bundled
+   on device models: Real-ESRGAN x4 (main Enhance mode),
+   Restormer (defocus), Real-ESRGAN x4plus (defocus MAX finish)
+   and NAFNet (motion blur). The models are fetched by CI into the APK
    assets at build time and verified against pinned SHA-256
    hashes; the app itself has no INTERNET permission and never
    downloads anything.
@@ -155,13 +187,18 @@ blended tiles, and the result is resized back to the exact
 original size), or pick one of the other methods: classical
 sharpen with a strength slider (0.0 to 3.0), mathematical
 deconvolution, manual disk defocus with a radius slider, NAFNet
-for motion blur, Restormer for defocus, or NAFNet plus sharpen.
+for motion blur, Restormer for defocus, AI defocus MAX
+(Restormer plus Real-ESRGAN x4plus, for the heaviest blur), or
+NAFNet plus sharpen.
 Before and after comparison (split view, or hold the image to see
 the original), a progress bar and cancel button for the model
 lanes, and results saved as new files to `Pictures/UnblurTool`
-via MediaStore (originals are never overwritten). Dependencies:
-ONNX Runtime for Android 1.22.0, nothing else. No INTERNET
-permission, no network code. Minimum SDK 26, target SDK 34.
+via MediaStore (originals are never overwritten). The UI is
+Material 3 with dynamic color (wallpaper palette on Android 12+,
+brand scheme below that) and follows the system light/dark
+setting. Dependencies: ONNX Runtime for Android 1.22.0 and
+Material Components 1.12.0. No INTERNET permission, no network
+code. Minimum SDK 26, target SDK 34.
 
 ### Get the APK
 

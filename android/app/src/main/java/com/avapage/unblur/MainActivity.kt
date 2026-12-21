@@ -3,7 +3,6 @@ package com.avapage.unblur
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
@@ -25,11 +24,14 @@ import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.RadioGroup
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.slider.Slider
 import java.io.OutputStream
 import java.nio.FloatBuffer
 import java.util.concurrent.Executors
@@ -83,7 +85,7 @@ import kotlin.math.sqrt
  * generative APIs, no content filters: the app processes
  * whatever image the user picks, locally.
  */
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
 
     private enum class Method { ENHANCE, CLASSICAL, MATH, DEFOCUS, AI, AI_DEFOCUS, DEFOCUS_MAX, AI_SHARPEN }
 
@@ -118,12 +120,13 @@ class MainActivity : Activity() {
     private lateinit var compareButton: Button
     private lateinit var zoomButton: Button
     private var zoomFill: Boolean = false
-    private lateinit var slider: SeekBar
+    private lateinit var slider: Slider
     private lateinit var radiusLabel: TextView
-    private lateinit var radiusSlider: SeekBar
+    private lateinit var radiusSlider: Slider
     private lateinit var scaleLabel: TextView
-    private lateinit var progressBar: ProgressBar
+    private lateinit var progressBar: LinearProgressIndicator
     private lateinit var cancelButton: Button
+    private lateinit var emptyHint: View
 
     private var blurRadius: Double = 5.0
 
@@ -208,6 +211,10 @@ class MainActivity : Activity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Material You: adopt the wallpaper palette where the
+        // system offers one (Android 12+); the brand scheme in
+        // themes.xml covers everything older.
+        DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
@@ -230,7 +237,7 @@ class MainActivity : Activity() {
             preview.scaleType = st
             beforeView.scaleType = st
             afterView.scaleType = st
-            zoomButton.text = if (zoomFill) "Zoom: fill (tap for fit)" else "Zoom: fit"
+            zoomButton.text = if (zoomFill) "Zoom: fill" else "Zoom: fit"
         }
         slider = findViewById(R.id.strengthSlider)
         radiusLabel = findViewById(R.id.radiusLabel)
@@ -238,6 +245,7 @@ class MainActivity : Activity() {
         scaleLabel = findViewById(R.id.scaleLabel)
         progressBar = findViewById(R.id.progressBar)
         cancelButton = findViewById(R.id.cancelButton)
+        emptyHint = findViewById(R.id.emptyHint)
         cancelButton.setOnClickListener {
             cancelRequested = true
             jobGen++
@@ -270,28 +278,31 @@ class MainActivity : Activity() {
             radiusSlider.visibility = radiusVis
             val scaleVis = if (method == Method.ENHANCE) View.VISIBLE else View.GONE
             scaleLabel.visibility = scaleVis
-            findViewById<RadioGroup>(R.id.scaleGroup).visibility = scaleVis
+            findViewById<MaterialButtonToggleGroup>(R.id.scaleGroup).visibility = scaleVis
             if (previewSource != null && method == Method.CLASSICAL) processPreview()
             if (previewSource != null && method == Method.DEFOCUS) processPreview(fast = true)
         }
         methodDesc.text = descriptions[Method.ENHANCE]
 
-        findViewById<RadioGroup>(R.id.scaleGroup).setOnCheckedChangeListener { _, checkedId ->
-            scaleOverride = when (checkedId) {
-                R.id.scale50 -> 0.5
-                R.id.scale35 -> 0.35
-                else -> null
+        findViewById<MaterialButtonToggleGroup>(R.id.scaleGroup)
+            .addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (isChecked) {
+                    scaleOverride = when (checkedId) {
+                        R.id.scale50 -> 0.5
+                        R.id.scale35 -> 0.35
+                        else -> null
+                    }
+                }
             }
-        }
 
-        radiusSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                blurRadius = (progress + 4) / 2.0
-                radiusLabel.text = "Blur radius: %.1f".format(blurRadius)
-                if (fromUser && method == Method.DEFOCUS) schedulePreview(fast = true)
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) {
+        radiusSlider.addOnChangeListener { _, value, fromUser ->
+            blurRadius = (value.toInt() + 4) / 2.0
+            radiusLabel.text = "Blur radius: %.1f".format(blurRadius)
+            if (fromUser && method == Method.DEFOCUS) schedulePreview(fast = true)
+        }
+        radiusSlider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
+            override fun onStopTrackingTouch(slider: Slider) {
                 if (method == Method.DEFOCUS && previewSource != null) {
                     pendingPreview?.let { mainHandler.removeCallbacks(it) }
                     processPreview()
@@ -316,11 +327,11 @@ class MainActivity : Activity() {
                 afterView.setImageBitmap(result)
                 previewBox.visibility = View.GONE
                 compareRow.visibility = View.VISIBLE
-                compareButton.text = "Hide comparison"
+                compareButton.text = "Hide compare"
             } else {
                 previewBox.visibility = View.VISIBLE
                 compareRow.visibility = View.GONE
-                compareButton.text = "Compare before / after"
+                compareButton.text = "Compare"
             }
         }
 
@@ -338,13 +349,13 @@ class MainActivity : Activity() {
             true
         }
 
-        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                strengthLabel.text = "Strength: %.1f".format(progress / 100.0)
-                if (fromUser && method == Method.CLASSICAL) schedulePreview()
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) {
+        slider.addOnChangeListener { _, value, fromUser ->
+            strengthLabel.text = "Strength: %.1f".format(value.toInt() / 100.0)
+            if (fromUser && method == Method.CLASSICAL) schedulePreview()
+        }
+        slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
+            override fun onStopTrackingTouch(slider: Slider) {
                 if (method != Method.AI && previewSource != null) {
                     pendingPreview?.let { mainHandler.removeCallbacks(it) }
                     processPreview()
@@ -354,7 +365,7 @@ class MainActivity : Activity() {
 
         saveButton.setOnClickListener {
             val src = original ?: return@setOnClickListener
-            val strength = slider.progress / 100.0
+            val strength = slider.value.toInt() / 100.0
             val chosen = method
             // If the current settings match the last full Process
             // run, save that result directly: no reprocessing,
@@ -451,9 +462,10 @@ class MainActivity : Activity() {
                         compareOn = false
                         previewBox.visibility = View.VISIBLE
                         compareRow.visibility = View.GONE
-                        compareButton.text = "Compare before / after"
+                        compareButton.text = "Compare"
                     }
                     preview.setImageBitmap(previewSource)
+                    emptyHint.visibility = View.GONE
                     saveButton.isEnabled = true
                     processButton.isEnabled = true
                     compareButton.isEnabled = true
@@ -515,7 +527,7 @@ class MainActivity : Activity() {
 
     private fun processPreview(fast: Boolean = false) {
         val src = previewSource ?: return
-        val strength = slider.progress / 100.0
+        val strength = slider.value.toInt() / 100.0
         val chosen = method
         val gen = ++jobGen
         cancelRequested = false
