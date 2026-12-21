@@ -428,6 +428,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
+                        app:checkedButton="@+id/scaleAuto"
                         app:singleSelection="true">
 
                         <com.google.android.material.button.MaterialButton
@@ -439,7 +440,7 @@
                             android:checkable="true"
                             android:minHeight="48dp"
                             android:text="Auto"
-                            app:checked="true" />
+                            />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/scale50"
