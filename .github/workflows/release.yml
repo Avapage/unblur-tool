@@ -141,47 +141,35 @@ jobs:
              "release-assets/unblur-tool-${GITHUB_REF_NAME}.apk"
           ls -la release-assets
 
+      - name: Resolve release notes
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          NOTES="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$NOTES" ]; then
+            cp "$NOTES" release-notes.md
+          else
+            cat > release-notes.md <<EOF
+          ## Unblur Tool ${GITHUB_REF_NAME}
+
+          Offline photo deblur for Android: AI defocus fix
+          (Restormer), motion deblur (NAFNet), Real-ESRGAN
+          enhance and mathematical deconvolution, all on device.
+
+          ---
+          **Install:** download the APK below (Android 8.0+).
+          Installs over v0.9.0 and newer; coming from v0.8.0 or
+          older, uninstall once first. 100% offline, no INTERNET
+          permission, originals never overwritten.
+          EOF
+          fi
+          cat release-notes.md
+
       - name: Publish the GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*.apk
-          body: |
-            Unblur Tool ${{ github.ref_name }}
-
-            v0.11.6: first-launch terms consent gate. The app
-            cannot be used until the Terms of Use and Privacy
-            Policy are accepted; declining closes the app.
-            v0.11.5: single dashed border empty state that grows
-            on load, scroll fade and scrollbar cue, dynamic tint
-            on all pills, consistent method titles.
-            v0.11.4: sticky bar background bleeds behind the nav
-            bar, loaded preview is hold-to-peek only with a
-            TalkBack peek action, Save wraps content and stays
-            disabled until an enhanced output exists, status
-            announcements on stage changes only, capped height.
-            v0.11.3: status card anchored above the sticky bar
-            (no layout jump, screen reader announcements, error
-            colours for failures), Save joins Enhance photo in
-            the sticky bar, change-photo chip on the preview,
-            gesture dead zone between tap and hold.
-            v0.11.2: UI polish round. Edge-to-edge transparent
-            system bars, the preview card is now the photo picker
-            (tap to pick or change, hold to peek at the original),
-            bundled sample photo, two-line method labels with
-            speed and size cues, status card hidden until needed
-            and tinted by dynamic color, sticky Enhance photo
-            button in the thumb zone, one corner radius system.
-            v0.11.1: legal pack. Privacy policy, terms of use,
-            third-party licence notices and security policy in the
-            repo, plus a Privacy and licenses screen in the app.
-            v0.11.0: Material 3 UI redesign, dynamic color, cards,
-            sliders, new launcher icon. Same methods and models,
-            still 100% offline with no INTERNET permission.
-
-            Installs over v0.9.0 and newer. Coming from v0.8.0 or
-            older, uninstall once first (signing key changed in
-            v0.9.0).
+          body_path: release-notes.md
 
       - name: Upload the APK as a workflow artifact (manual runs)
         if: "!startsWith(github.ref, 'refs/tags/')"
