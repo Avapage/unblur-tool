@@ -8,26 +8,29 @@ enhance and mathematical deconvolution, with no uploads, no
 account and no INTERNET permission. Also a Python CLI engine for
 desktop deblurring.
 
-[![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](android/)
-[![Kotlin](https://img.shields.io/badge/Kotlin-1.9-7F52FF?logo=kotlin&logoColor=white)](android/)
-[![Material 3](https://img.shields.io/badge/Material%203-dynamic%20color-757575?logo=materialdesign&logoColor=white)](android/)
-[![ONNX Runtime 1.22](https://img.shields.io/badge/ONNX%20Runtime-1.22-005CED?logo=onnx&logoColor=white)](https://onnxruntime.ai/)
-[![Python CLI](https://img.shields.io/badge/Python-CLI-3776AB?logo=python&logoColor=white)](#python-cli)
-[![APK releases](https://img.shields.io/badge/APK-GitHub%20Releases-006A72?logo=github&logoColor=white)](../../releases)
+[![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](android/)
+[![Kotlin](https://img.shields.io/badge/Kotlin-1.9-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](android/)
+[![Material 3](https://img.shields.io/badge/Material%203-dynamic%20color-757575?style=flat-square&logo=materialdesign&logoColor=white)](android/)
+[![ONNX Runtime 1.22](https://img.shields.io/badge/ONNX%20Runtime-1.22-005CED?style=flat-square&logo=onnx&logoColor=white)](https://onnxruntime.ai/)
+[![Python CLI](https://img.shields.io/badge/Python-CLI-3776AB?style=flat-square&logo=python&logoColor=white)](#python-cli)
+[![APK releases](https://img.shields.io/badge/APK-GitHub%20Releases-006A72?style=flat-square&logo=github&logoColor=white)](../../releases)
+[![APK size](https://img.shields.io/badge/APK-158%20MB-455A64?style=flat-square)](../../releases)
 
-[![100% offline](https://img.shields.io/badge/100%25-offline-2E7D32)](PRIVACY.md)
-[![No INTERNET permission](https://img.shields.io/badge/no-INTERNET%20permission-C62828)](#android-app)
-[![On-device AI](https://img.shields.io/badge/AI-on%20device-6A1B9A)](#heavy-blur-ai-lane)
-[![Restormer](https://img.shields.io/badge/Restormer-defocus-455A64)](#heavy-blur-ai-lane)
-[![NAFNet](https://img.shields.io/badge/NAFNet-motion%20blur-455A64)](#heavy-blur-ai-lane)
-[![Real-ESRGAN](https://img.shields.io/badge/Real--ESRGAN-enhance-455A64)](#android-app)
-[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![100% offline](https://img.shields.io/badge/100%25-offline-2E7D32?style=flat-square)](PRIVACY.md)
+[![No INTERNET permission](https://img.shields.io/badge/no-INTERNET%20permission-C62828?style=flat-square)](#android-app)
+[![On-device AI](https://img.shields.io/badge/AI-on%20device-6A1B9A?style=flat-square)](#heavy-blur-ai-lane)
+[![Restormer](https://img.shields.io/badge/Restormer-defocus-455A64?style=flat-square)](#heavy-blur-ai-lane)
+[![NAFNet](https://img.shields.io/badge/NAFNet-motion%20blur-455A64?style=flat-square)](#heavy-blur-ai-lane)
+[![Real-ESRGAN](https://img.shields.io/badge/Real--ESRGAN-enhance-455A64?style=flat-square)](#android-app)
+[![License](https://img.shields.io/github/license/Avapage/unblur-tool?style=flat-square&color=blue)](LICENSE)
 
-[![Latest release](https://img.shields.io/github/v/release/Avapage/unblur-tool?label=latest%20release&color=006A72)](../../releases)
-[![Downloads](https://img.shields.io/github/downloads/Avapage/unblur-tool/total?color=2E7D32)](../../releases)
-[![GitHub stars](https://img.shields.io/github/stars/Avapage/unblur-tool?color=F9A825)](../../stargazers)
-[![Last commit](https://img.shields.io/github/last-commit/Avapage/unblur-tool?color=455A64)](../../commits)
-[![APK size](https://img.shields.io/badge/APK-158%20MB-455A64)](../../releases)
+[![Latest release](https://img.shields.io/github/v/release/Avapage/unblur-tool?label=latest%20release&color=006A72&style=flat-square)](../../releases)
+[![Release date](https://img.shields.io/github/release-date/Avapage/unblur-tool?label=released&color=006A72&style=flat-square)](../../releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/Avapage/unblur-tool/release.yml?label=build&style=flat-square)](../../actions)
+[![Downloads](https://img.shields.io/github/downloads/Avapage/unblur-tool/total?color=2E7D32&style=flat-square)](../../releases)
+[![GitHub stars](https://img.shields.io/github/stars/Avapage/unblur-tool?color=F9A825&style=flat-square)](../../stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/Avapage/unblur-tool?color=455A64&style=flat-square)](../../commits)
+[![Open issues](https://img.shields.io/github/issues/Avapage/unblur-tool?color=455A64&style=flat-square)](../../issues)
 
 [Android app](#android-app) · [Python CLI](#python-cli) ·
 [How it works](#the-classical-pipeline-v2) ·
