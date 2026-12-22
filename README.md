@@ -9,34 +9,35 @@ account and no INTERNET permission. Also a Python CLI engine for
 desktop deblurring.
 
 <p align="center">
-[![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](android/)
-[![Kotlin](https://img.shields.io/badge/Kotlin-1.9-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](android/)
-[![Material 3](https://img.shields.io/badge/Material%203-dynamic%20color-757575?style=flat-square&logo=materialdesign&logoColor=white)](android/)
-[![ONNX Runtime 1.22](https://img.shields.io/badge/ONNX%20Runtime-1.22-005CED?style=flat-square&logo=onnx&logoColor=white)](https://onnxruntime.ai/)
-[![Python CLI](https://img.shields.io/badge/Python-CLI-3776AB?style=flat-square&logo=python&logoColor=white)](#python-cli)
-[![APK releases](https://img.shields.io/badge/APK-GitHub%20Releases-006A72?style=flat-square&logo=github&logoColor=white)](../../releases)
-[![APK size](https://img.shields.io/badge/APK-158%20MB-455A64?style=flat-square)](../../releases)
+  <a href="android/"><img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10+"></a>
+  <a href="android/"><img src="https://img.shields.io/badge/Kotlin-1.9-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin"></a>
+  <a href="android/"><img src="https://img.shields.io/badge/Material%203-dynamic%20color-757575?style=flat-square&logo=materialdesign&logoColor=white" alt="Material 3"></a>
+  <a href="https://onnxruntime.ai/"><img src="https://img.shields.io/badge/ONNX%20Runtime-1.22-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime 1.22"></a>
+  <a href="#python-cli"><img src="https://img.shields.io/badge/Python-CLI-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python CLI"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/APK-GitHub%20Releases-006A72?style=flat-square&logo=github&logoColor=white" alt="APK releases"></a>
+  <a href="../../releases"><img src="https://img.shields.io/badge/APK-158%20MB-455A64?style=flat-square" alt="APK size"></a>
 </p>
 
 <p align="center">
-[![100% offline](https://img.shields.io/badge/100%25-offline-2E7D32?style=flat-square)](PRIVACY.md)
-[![No INTERNET permission](https://img.shields.io/badge/no-INTERNET%20permission-C62828?style=flat-square)](#android-app)
-[![On-device AI](https://img.shields.io/badge/AI-on%20device-6A1B9A?style=flat-square)](#heavy-blur-ai-lane)
-[![Restormer](https://img.shields.io/badge/Restormer-defocus-455A64?style=flat-square)](#heavy-blur-ai-lane)
-[![NAFNet](https://img.shields.io/badge/NAFNet-motion%20blur-455A64?style=flat-square)](#heavy-blur-ai-lane)
-[![Real-ESRGAN](https://img.shields.io/badge/Real--ESRGAN-enhance-455A64?style=flat-square)](#android-app)
-[![License](https://img.shields.io/github/license/Avapage/unblur-tool?style=flat-square&color=blue)](LICENSE)
+  <a href="PRIVACY.md"><img src="https://img.shields.io/badge/100%25-offline-2E7D32?style=flat-square" alt="100% offline"></a>
+  <a href="#android-app"><img src="https://img.shields.io/badge/no-INTERNET%20permission-C62828?style=flat-square" alt="No INTERNET permission"></a>
+  <a href="#heavy-blur-ai-lane"><img src="https://img.shields.io/badge/AI-on%20device-6A1B9A?style=flat-square" alt="On-device AI"></a>
+  <a href="#heavy-blur-ai-lane"><img src="https://img.shields.io/badge/Restormer-defocus-455A64?style=flat-square" alt="Restormer"></a>
+  <a href="#heavy-blur-ai-lane"><img src="https://img.shields.io/badge/NAFNet-motion%20blur-455A64?style=flat-square" alt="NAFNet"></a>
+  <a href="#android-app"><img src="https://img.shields.io/badge/Real--ESRGAN-enhance-455A64?style=flat-square" alt="Real-ESRGAN"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Avapage/unblur-tool?style=flat-square&color=blue" alt="License"></a>
 </p>
 
 <p align="center">
-[![Latest release](https://img.shields.io/github/v/release/Avapage/unblur-tool?label=latest%20release&color=006A72&style=flat-square)](../../releases)
-[![Release date](https://img.shields.io/github/release-date/Avapage/unblur-tool?label=released&color=006A72&style=flat-square)](../../releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/Avapage/unblur-tool/release.yml?label=build&style=flat-square)](../../actions)
-[![Downloads](https://img.shields.io/github/downloads/Avapage/unblur-tool/total?color=2E7D32&style=flat-square)](../../releases)
-[![GitHub stars](https://img.shields.io/github/stars/Avapage/unblur-tool?color=F9A825&style=flat-square)](../../stargazers)
-[![Last commit](https://img.shields.io/github/last-commit/Avapage/unblur-tool?color=455A64&style=flat-square)](../../commits)
-[![Open issues](https://img.shields.io/github/issues/Avapage/unblur-tool?color=455A64&style=flat-square)](../../issues)
+  <a href="../../releases"><img src="https://img.shields.io/github/v/release/Avapage/unblur-tool?label=latest%20release&color=006A72&style=flat-square" alt="Latest release"></a>
+  <a href="../../releases"><img src="https://img.shields.io/github/release-date/Avapage/unblur-tool?label=released&color=006A72&style=flat-square" alt="Release date"></a>
+  <a href="../../actions"><img src="https://img.shields.io/github/actions/workflow/status/Avapage/unblur-tool/release.yml?label=build&style=flat-square" alt="Build"></a>
+  <a href="../../releases"><img src="https://img.shields.io/github/downloads/Avapage/unblur-tool/total?color=2E7D32&style=flat-square" alt="Downloads"></a>
+  <a href="../../stargazers"><img src="https://img.shields.io/github/stars/Avapage/unblur-tool?color=F9A825&style=flat-square" alt="GitHub stars"></a>
+  <a href="../../commits"><img src="https://img.shields.io/github/last-commit/Avapage/unblur-tool?color=455A64&style=flat-square" alt="Last commit"></a>
+  <a href="../../issues"><img src="https://img.shields.io/github/issues/Avapage/unblur-tool?color=455A64&style=flat-square" alt="Open issues"></a>
 </p>
+
 
 [Android app](#android-app) · [Python CLI](#python-cli) ·
 [How it works](#the-classical-pipeline-v2) ·
