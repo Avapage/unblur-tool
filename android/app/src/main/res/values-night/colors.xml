@@ -26,5 +26,10 @@
     <color name="label_bg">#22393C</color>
     <color name="ic_launcher_background">#006A72</color>
     <color name="dash_stroke">#47666A</color>
+    <color name="md_surface_container_lowest">#0A0F10</color>
+    <color name="md_surface_container_low">#151D1E</color>
+    <color name="md_surface_container">#192122</color>
+    <color name="md_surface_container_high">#232B2C</color>
+    <color name="md_surface_container_highest">#2E3637</color>
 </resources>
 

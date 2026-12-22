@@ -14,42 +14,69 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingTop="4dp">
 
-        <TextView
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_brand_mark"
+            android:contentDescription="@null"
+            android:padding="9dp"
+            android:src="@drawable/ic_auto_fix"
+            app:tint="?attr/colorOnPrimaryContainer" />
+
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="Unblur Tool"
-            android:textAppearance="?attr/textAppearanceHeadlineMedium"
-            android:textColor="?attr/colorOnSurface" />
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.01"
+                android:maxLines="1"
+                android:text="Unblur Tool"
+                android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Offline photo deblur"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/offlinePill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:background="@drawable/bg_label_pill"
+            android:background="@drawable/bg_offline_chip"
             android:paddingStart="10dp"
-            android:paddingTop="4dp"
+            android:paddingTop="5dp"
             android:paddingEnd="10dp"
-            android:paddingBottom="4dp"
+            android:paddingBottom="5dp"
             android:text="100% offline"
             android:textAppearance="?attr/textAppearanceLabelMedium"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:textColor="?attr/colorOnSecondaryContainer" />
     </LinearLayout>
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/previewBox"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="16dp"
         android:layout_weight="0.9"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:cardCornerRadius="16dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerLowest"
+        app:cardCornerRadius="24dp"
         app:cardElevation="0dp"
         app:strokeColor="@android:color/transparent"
         app:strokeWidth="1dp">
@@ -81,40 +108,73 @@
                 android:paddingBottom="20dp">
 
                 <ImageView
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:alpha="0.55"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:background="@drawable/bg_icon_disc"
                     android:contentDescription="@null"
+                    android:padding="20dp"
                     android:src="@drawable/ic_photo"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    app:tint="?attr/colorOnPrimaryContainer" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="16dp"
+                    android:fontFamily="sans-serif-medium"
                     android:text="Tap to pick a photo"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:textAppearance="?attr/textAppearanceTitleLarge"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:maxWidth="280dp"
+                    android:text="Out-of-focus, motion blur or just soft. Everything runs on this phone."
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/sampleButton"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                    android:layout_marginTop="16dp"
+                    android:minHeight="48dp"
                     android:minWidth="200dp"
-                    android:text="Try a sample photo" />
+                    android:text="Try a sample photo"
+                    app:cornerRadius="24dp"
+                    app:icon="@drawable/ic_photo"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="20dp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/originalPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_margin="12dp"
+                android:background="@drawable/bg_label_tag"
+                android:importantForAccessibility="no"
+                android:letterSpacing="0.1"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
+                android:text="ORIGINAL"
+                android:textAppearance="?attr/textAppearanceLabelSmall"
+                android:textColor="?attr/colorOnSurface"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/changeChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
-                android:layout_margin="10dp"
+                android:layout_margin="12dp"
                 android:background="@drawable/bg_label_pill"
                 android:clickable="true"
                 android:focusable="true"
@@ -127,38 +187,60 @@
                 android:paddingBottom="10dp"
                 android:text="Change photo"
                 android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textColor="?attr/colorOnSurface"
                 android:visibility="gone" />
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/progressBar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:layout_marginBottom="12dp"
-            android:max="100"
-            android:progress="0"
-            android:visibility="gone"
-            app:indicatorColor="?attr/colorPrimary"
-            app:trackColor="?attr/colorSurfaceVariant"
-            app:trackCornerRadius="4dp"
-            app:trackThickness="6dp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/cancelButton"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_marginEnd="12dp"
-            android:layout_marginBottom="28dp"
-            android:minHeight="48dp"
-            android:text="Cancel"
-            android:visibility="gone"
-            app:cornerRadius="28dp"
-            app:icon="@drawable/ic_close"
-            app:iconGravity="textStart" />
+            <LinearLayout
+                android:id="@+id/progressFloat"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:layout_margin="12dp"
+                android:background="@drawable/bg_progress_float"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone">
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progressBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:progress="0"
+                    app:indicatorColor="?attr/colorPrimary"
+                    app:trackColor="?attr/colorSurfaceVariant"
+                    app:trackCornerRadius="3dp"
+                    app:trackThickness="6dp" />
+
+                <TextView
+                    android:id="@+id/percentChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:fontFeatureSettings="tnum"
+                    android:importantForAccessibility="no"
+                    android:text="0%"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/cancelButton"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Cancel"
+                    app:cornerRadius="24dp"
+                    app:icon="@drawable/ic_close"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconSize="18dp" />
+            </LinearLayout>
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -166,99 +248,81 @@
         android:id="@+id/compareBox"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="16dp"
         android:layout_weight="1.4"
         android:visibility="gone">
 
-    <LinearLayout
-        android:id="@+id/compareRow"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal">
-
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-            app:cardCornerRadius="16dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerLowest"
+            app:cardCornerRadius="24dp"
             app:cardElevation="0dp"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp">
 
-            <FrameLayout
+            <com.avapage.unblur.CompareWipeView
+                android:id="@+id/wipeView"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
-
-                <ImageView
-                    android:id="@+id/beforeView"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Original image"
-                    android:scaleType="fitCenter" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="top|start"
-                    android:layout_margin="10dp"
-                    android:background="@drawable/bg_label_pill"
-                    android:letterSpacing="0.1"
-                    android:paddingStart="10dp"
-                    android:paddingTop="4dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="4dp"
-                    android:id="@+id/beforeLabel"
-                    android:text="BEFORE"
-                    android:textAppearance="?attr/textAppearanceLabelSmall"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-            </FrameLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:strokeColor="?attr/colorOutlineVariant"
-            app:strokeWidth="1dp">
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="match_parent"
+                android:contentDescription="Before and after comparison"
+                android:focusable="true">
 
                 <ImageView
                     android:id="@+id/afterView"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:contentDescription="Processed image"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitCenter" />
+
+                <ImageView
+                    android:id="@+id/beforeView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
                     android:scaleType="fitCenter" />
 
                 <TextView
+                    android:id="@+id/beforeLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="top|start"
-                    android:layout_margin="10dp"
-                    android:background="@drawable/bg_label_pill"
+                    android:layout_margin="12dp"
+                    android:background="@drawable/bg_label_tag"
+                    android:importantForAccessibility="no"
                     android:letterSpacing="0.1"
                     android:paddingStart="10dp"
-                    android:paddingTop="4dp"
+                    android:paddingTop="5dp"
                     android:paddingEnd="10dp"
-                    android:paddingBottom="4dp"
+                    android:paddingBottom="5dp"
+                    android:text="BEFORE"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
                     android:id="@+id/afterLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_margin="12dp"
+                    android:background="@drawable/bg_label_tag"
+                    android:importantForAccessibility="no"
+                    android:letterSpacing="0.1"
+                    android:paddingStart="10dp"
+                    android:paddingTop="5dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="5dp"
                     android:text="AFTER"
                     android:textAppearance="?attr/textAppearanceLabelSmall"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-            </FrameLayout>
+                    android:textColor="?attr/colorOnSurface" />
+            </com.avapage.unblur.CompareWipeView>
         </com.google.android.material.card.MaterialCardView>
-    </LinearLayout>
     </FrameLayout>
 
     <ScrollView
+        android:id="@+id/scrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="12dp"
@@ -272,134 +336,188 @@
         android:scrollbars="vertical">
 
         <LinearLayout
+            android:id="@+id/scrollContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/methodCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingStart="20dp"
+                    android:paddingTop="18dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Method"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:letterSpacing="0.1"
+                        android:text="METHOD"
+                        android:textAppearance="?attr/textAppearanceLabelMedium"
+                        android:textColor="?attr/colorPrimary" />
 
                     <RadioGroup
                         android:id="@+id/methodGroup"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="vertical">
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodEnhance"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:background="@drawable/bg_method_row"
                             android:checked="true"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="Enhance"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodClassical"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_method_row"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="Classical sharpen"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodMath"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_method_row"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="Mathematical deblur"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodDefocus"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_method_row"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="Defocus fix"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodAi"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_method_row"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="AI deblur, NAFNet"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodAiDefocus"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_method_row"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="AI defocus fix, Restormer"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodDefocusMax"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_method_row"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="AI defocus MAX"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
 
                         <com.google.android.material.radiobutton.MaterialRadioButton
                             android:id="@+id/methodAiSharpen"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_method_row"
+                            android:foreground="?attr/selectableItemBackground"
                             android:gravity="top"
-                            android:minHeight="52dp"
-                            android:paddingTop="10dp"
+                            android:minHeight="64dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="12dp"
                             android:text="AI + sharpen"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            app:buttonTint="@color/radio_tint" />
                     </RadioGroup>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="12dp"
-                        android:layout_marginBottom="12dp"
-                        android:background="?attr/colorOutlineVariant" />
 
                     <TextView
                         android:id="@+id/methodDesc"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_desc_inset"
+                        android:padding="12dp"
                         android:text="Main mode, fully automatic."
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
@@ -412,34 +530,37 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingStart="20dp"
+                    android:paddingTop="18dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Adjust"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:letterSpacing="0.1"
+                        android:text="ADJUST"
+                        android:textAppearance="?attr/textAppearanceLabelMedium"
+                        android:textColor="?attr/colorPrimary" />
 
                     <TextView
                         android:id="@+id/strengthLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:fontFeatureSettings="tnum"
                         android:text="Strength: 1.0"
-                        android:visibility="gone"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:visibility="gone" />
 
                     <com.google.android.material.slider.Slider
                         android:id="@+id/strengthSlider"
@@ -450,13 +571,17 @@
                         android:valueFrom="0"
                         android:valueTo="300"
                         android:visibility="gone"
-                        app:labelBehavior="gone" />
+                        app:labelBehavior="floating"
+                        app:thumbRadius="10dp"
+                        app:tickVisible="false"
+                        app:trackHeight="6dp" />
 
                     <TextView
                         android:id="@+id/radiusLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:fontFeatureSettings="tnum"
                         android:text="Blur radius: 5.0"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant"
@@ -471,7 +596,10 @@
                         android:valueFrom="0"
                         android:valueTo="24"
                         android:visibility="gone"
-                        app:labelBehavior="gone" />
+                        app:labelBehavior="floating"
+                        app:thumbRadius="10dp"
+                        app:tickVisible="false"
+                        app:trackHeight="6dp" />
 
                     <TextView
                         android:id="@+id/scaleLabel"
@@ -498,7 +626,9 @@
                             android:layout_weight="1"
                             android:checkable="true"
                             android:minHeight="48dp"
-                            android:text="Auto" />
+                            android:text="Auto"
+                            app:backgroundTint="@color/toggle_bg"
+                            app:strokeColor="?attr/colorOutlineVariant" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/scale50"
@@ -508,7 +638,9 @@
                             android:layout_weight="1"
                             android:checkable="true"
                             android:minHeight="48dp"
-                            android:text="50%" />
+                            android:text="50%"
+                            app:backgroundTint="@color/toggle_bg"
+                            app:strokeColor="?attr/colorOutlineVariant" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/scale35"
@@ -518,7 +650,9 @@
                             android:layout_weight="1"
                             android:checkable="true"
                             android:minHeight="48dp"
-                            android:text="35%" />
+                            android:text="35%"
+                            app:backgroundTint="@color/toggle_bg"
+                            app:strokeColor="?attr/colorOutlineVariant" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -537,11 +671,13 @@
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:enabled="false"
-                    android:minHeight="48dp"
+                    android:minHeight="52dp"
                     android:text="Compare"
-                    app:cornerRadius="28dp"
+                    app:cornerRadius="26dp"
                     app:icon="@drawable/ic_compare"
-                    app:iconGravity="textStart" />
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="20dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/zoomButton"
@@ -551,13 +687,14 @@
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:enabled="false"
-                    android:minHeight="48dp"
+                    android:minHeight="52dp"
                     android:text="Zoom: fit"
-                    app:cornerRadius="28dp"
+                    app:cornerRadius="26dp"
                     app:icon="@drawable/ic_zoom"
-                    app:iconGravity="textStart" />
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="20dp" />
             </LinearLayout>
-
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/legalButton"
@@ -570,37 +707,62 @@
         </LinearLayout>
     </ScrollView>
 
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/statusCard"
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/statusCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:cardCornerRadius="20dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:visibility="gone"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
+
+            <ImageView
+                android:id="@+id/statusIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_info" />
 
             <TextView
                 android:id="@+id/statusLabel"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="12dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="12dp"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
                 android:accessibilityLiveRegion="polite"
-                    android:ellipsize="end"
-                    android:maxLines="3"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="3"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurface" />
-        </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginStart="-16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="-16dp"
+        android:background="?attr/colorOutlineVariant" />
 
     <LinearLayout
         android:id="@+id/stickyBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="-16dp"
-        android:layout_marginTop="12dp"
         android:layout_marginEnd="-16dp"
         android:background="?attr/colorSurfaceContainer"
         android:orientation="horizontal"
@@ -616,11 +778,13 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:enabled="false"
-            android:minHeight="56dp"
+            android:minHeight="60dp"
             android:text="Enhance photo"
-            app:cornerRadius="28dp"
+            app:cornerRadius="30dp"
             app:icon="@drawable/ic_auto_fix"
-            app:iconGravity="textStart" />
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="20dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
@@ -629,11 +793,14 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:enabled="false"
-            android:minHeight="56dp"
+            android:minHeight="60dp"
+            android:minWidth="112dp"
             android:text="Save"
-            app:cornerRadius="28dp"
+            app:cornerRadius="30dp"
             app:icon="@drawable/ic_save"
-            app:iconGravity="textStart" />
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="20dp" />
     </LinearLayout>
 
 </LinearLayout>

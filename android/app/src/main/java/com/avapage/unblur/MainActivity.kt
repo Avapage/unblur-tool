@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var preview: ImageView
     private lateinit var previewBox: View
-    private lateinit var compareRow: LinearLayout
+    private lateinit var wipeView: CompareWipeView
     private lateinit var beforeView: ImageView
     private lateinit var afterView: ImageView
     private lateinit var strengthLabel: TextView
@@ -157,6 +157,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scaleLabel: TextView
     private lateinit var progressBar: LinearProgressIndicator
     private lateinit var cancelButton: Button
+    private lateinit var progressFloat: View
+    private lateinit var percentChip: TextView
+    private lateinit var originalPill: View
+    private lateinit var statusIcon: ImageView
+    private lateinit var methodCard: View
+    private lateinit var scrollContent: View
+    private var statusShownOnce: Boolean = false
     private lateinit var emptyHint: View
     private lateinit var statusCard: MaterialCardView
     private lateinit var changeChip: View
@@ -172,6 +179,11 @@ class MainActivity : AppCompatActivity() {
         val src = previewSource
         if (src != null && lastResult != null) {
             preview.setImageBitmap(src)
+            originalPill.visibility = View.VISIBLE
+            fadeIn(originalPill, 120)
+            preview.performHapticFeedback(
+                android.view.HapticFeedbackConstants.LONG_PRESS
+            )
             peeking = true
         }
     }
@@ -401,7 +413,7 @@ class MainActivity : AppCompatActivity() {
 
         preview = findViewById(R.id.preview)
         previewBox = findViewById(R.id.previewBox)
-        compareRow = findViewById(R.id.compareRow)
+        wipeView = findViewById(R.id.wipeView)
         beforeView = findViewById(R.id.beforeView)
         afterView = findViewById(R.id.afterView)
         strengthLabel = findViewById(R.id.strengthLabel)
@@ -426,6 +438,12 @@ class MainActivity : AppCompatActivity() {
         scaleLabel = findViewById(R.id.scaleLabel)
         progressBar = findViewById(R.id.progressBar)
         cancelButton = findViewById(R.id.cancelButton)
+        progressFloat = findViewById(R.id.progressFloat)
+        percentChip = findViewById(R.id.percentChip)
+        originalPill = findViewById(R.id.originalPill)
+        statusIcon = findViewById(R.id.statusIcon)
+        methodCard = findViewById(R.id.methodCard)
+        scrollContent = findViewById(R.id.scrollContent)
         emptyHint = findViewById(R.id.emptyHint)
         statusCard = findViewById(R.id.statusCard)
         changeChip = findViewById(R.id.changeChip)
@@ -452,18 +470,28 @@ class MainActivity : AppCompatActivity() {
             )
         changeChip.setOnClickListener { openPicker() }
         styleMethodLabels()
+        val pillColor = MaterialColors.getColor(
+            this,
+            com.google.android.material.R.attr.colorSurfaceContainerHigh,
+            Color.GRAY
+        )
         val pillTint = ColorStateList.valueOf(
-            MaterialColors.getColor(
-                this,
-                com.google.android.material.R.attr.colorSurfaceContainerHigh,
-                Color.GRAY
+            Color.argb(
+                235, Color.red(pillColor),
+                Color.green(pillColor), Color.blue(pillColor)
             )
         )
         for (id in listOf(
-            R.id.offlinePill, R.id.beforeLabel,
-            R.id.afterLabel, R.id.changeChip
+            R.id.beforeLabel, R.id.afterLabel,
+            R.id.changeChip, R.id.originalPill
         )) {
             findViewById<TextView>(id).backgroundTintList = pillTint
+        }
+        slider.setLabelFormatter { value ->
+            "%.1f".format(value.toInt() / 100.0)
+        }
+        radiusSlider.setLabelFormatter { value ->
+            "%.1f".format((value.toInt() + 4) / 2.0)
         }
         cancelButton.setOnClickListener {
             cancelRequested = true
@@ -496,7 +524,16 @@ class MainActivity : AppCompatActivity() {
                 R.id.methodClassical -> Method.CLASSICAL
                 else -> Method.ENHANCE
             }
+            if (!reducedMotion()) {
+                android.transition.TransitionManager
+                    .beginDelayedTransition(
+                        scrollContent as android.view.ViewGroup,
+                        android.transition.AutoTransition()
+                            .setDuration(250)
+                    )
+            }
             methodDesc.text = descriptions[method]
+            fadeIn(methodDesc, 150)
             val radiusVis = if (method == Method.DEFOCUS) View.VISIBLE else View.GONE
             radiusLabel.visibility = radiusVis
             radiusSlider.visibility = radiusVis
@@ -588,6 +625,7 @@ class MainActivity : AppCompatActivity() {
                     preview.removeCallbacks(peekRunnable)
                     if (peeking) {
                         lastResult?.let { preview.setImageBitmap(it) }
+                        originalPill.visibility = View.GONE
                         peeking = false
                     } else if (!gestureCancelled && previewSource == null &&
                         event.eventTime - previewDownAt < 300
@@ -600,6 +638,7 @@ class MainActivity : AppCompatActivity() {
                     preview.removeCallbacks(peekRunnable)
                     if (peeking) {
                         lastResult?.let { preview.setImageBitmap(it) }
+                        originalPill.visibility = View.GONE
                         peeking = false
                     }
                 }
@@ -643,6 +682,7 @@ class MainActivity : AppCompatActivity() {
                 if (action == R.id.peek_action) {
                     if (peeking) {
                         lastResult?.let { preview.setImageBitmap(it) }
+                        originalPill.visibility = View.GONE
                         peeking = false
                     } else {
                         previewSource?.let { preview.setImageBitmap(it) }
@@ -710,6 +750,7 @@ class MainActivity : AppCompatActivity() {
                     setBusy(false)
                     if (destroyed) return@post
                     if (ok) {
+                        hapticConfirm()
                         setStatus(
                             "Saved ${cached.width} x ${cached.height} " +
                                 "(${methodLabels[chosen]}" +
@@ -717,6 +758,7 @@ class MainActivity : AppCompatActivity() {
                                 "to Pictures/UnblurTool"
                         )
                     } else {
+                        hapticReject()
                         setStatus("Save failed", isError = true)
                     }
                 }
@@ -725,7 +767,7 @@ class MainActivity : AppCompatActivity() {
         }
         setStatus("Processing for save...")
         val tiledSave = assetFor(chosen) != null
-        if (tiledSave) showProgress(true)
+        showProgress(true, indeterminate = !tiledSave)
         executor.execute {
             if (gen != jobGen) return@execute
             val out = try {
@@ -756,6 +798,7 @@ class MainActivity : AppCompatActivity() {
                 when {
                     cancelRequested -> setStatus("Cancelled")
                     out != null && saved -> {
+                        hapticConfirm()
                         lastResult = out
                         resultKey = key
                         preview.setImageBitmap(out)
@@ -768,7 +811,10 @@ class MainActivity : AppCompatActivity() {
                                 "to Pictures/UnblurTool"
                         )
                     }
-                    out != null -> setStatus("Save failed", isError = true)
+                    out != null -> {
+                        hapticReject()
+                        setStatus("Save failed", isError = true)
+                    }
                     else -> setStatus(
                         "Failed: ${methodLabels[chosen]} could not run",
                         isError = true
@@ -782,6 +828,15 @@ class MainActivity : AppCompatActivity() {
      *  mutate a running job are disabled, Cancel stays live. */
     private fun setBusy(value: Boolean) {
         busy = value
+        processButton.text = if (value) "Processing..." else "Enhance photo"
+        val cardAlpha = if (value) 0.6f else 1f
+        if (reducedMotion()) {
+            methodCard.alpha = cardAlpha
+            adjustCard.alpha = cardAlpha
+        } else {
+            methodCard.animate().alpha(cardAlpha).setDuration(150).start()
+            adjustCard.animate().alpha(cardAlpha).setDuration(150).start()
+        }
         processButton.isEnabled = !value && previewSource != null
         saveButton.isEnabled = !value && lastResult != null
         for (i in 0 until methodGroup.childCount) {
@@ -796,6 +851,50 @@ class MainActivity : AppCompatActivity() {
         sampleButton.isEnabled = !value
     }
 
+    private fun reducedMotion(): Boolean =
+        android.provider.Settings.Global.getFloat(
+            contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) == 0f
+
+    private fun hapticConfirm() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.decorView.performHapticFeedback(
+                android.view.HapticFeedbackConstants.CONFIRM
+            )
+        } else {
+            window.decorView.performHapticFeedback(
+                android.view.HapticFeedbackConstants.LONG_PRESS
+            )
+        }
+    }
+
+    private fun hapticReject() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.decorView.performHapticFeedback(
+                android.view.HapticFeedbackConstants.REJECT
+            )
+        } else {
+            window.decorView.performHapticFeedback(
+                android.view.HapticFeedbackConstants.LONG_PRESS
+            )
+        }
+    }
+
+    private fun fadeIn(view: View, duration: Long = 200) {
+        if (reducedMotion()) {
+            view.alpha = 1f
+            return
+        }
+        view.alpha = 0f
+        view.animate().alpha(1f).setDuration(duration)
+            .setInterpolator(
+                android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+            )
+            .start()
+    }
+
     private fun setCompare(on: Boolean) {
         compareOn = on
         val chipParent = changeChip.parent as? android.view.ViewGroup
@@ -804,6 +903,7 @@ class MainActivity : AppCompatActivity() {
             afterView.setImageBitmap(lastResult)
             previewBox.visibility = View.GONE
             compareBox.visibility = View.VISIBLE
+            fadeIn(compareBox, 180)
             compareButton.text = "Hide compare"
             if (chipParent !== compareBox) {
                 chipParent?.removeView(changeChip)
@@ -811,6 +911,7 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             previewBox.visibility = View.VISIBLE
+            fadeIn(previewBox, 180)
             compareBox.visibility = View.GONE
             compareButton.text = "Compare"
             if (chipParent !== previewFrame) {
@@ -883,6 +984,7 @@ class MainActivity : AppCompatActivity() {
         outState.putDouble("radius", blurRadius)
         outState.putDouble("scale", scaleOverride ?: -1.0)
         outState.putBoolean("zoom", zoomFill)
+        outState.putFloat("wipe", wipeView.fraction)
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -919,6 +1021,7 @@ class MainActivity : AppCompatActivity() {
                 else -> R.id.scaleAuto
             }
         )
+        wipeView.fraction = savedInstanceState.getFloat("wipe", 0.5f)
         if (savedInstanceState.getBoolean("zoom", false) && !zoomFill) {
             zoomButton.performClick()
         }
@@ -1076,13 +1179,33 @@ class MainActivity : AppCompatActivity() {
                 lastResult = null
                 resultKey = null
                 if (compareOn) setCompare(false)
+                wipeView.fraction = 0.5f
                 preview.setImageBitmap(previewSource)
+                fadeIn(preview, 200)
                 preview.contentDescription =
                     "Loaded photo. Enhance it, then hold to see " +
                         "the original"
                 emptyHint.visibility = View.GONE
-                (previewBox.layoutParams as LinearLayout.LayoutParams)
-                    .weight = 1.4f
+                val params =
+                    previewBox.layoutParams as LinearLayout.LayoutParams
+                if (reducedMotion() || params.weight >= 1.4f) {
+                    params.weight = 1.4f
+                } else {
+                    android.animation.ValueAnimator
+                        .ofFloat(params.weight, 1.4f)
+                        .apply {
+                            duration = 300
+                            interpolator =
+                                android.view.animation.PathInterpolator(
+                                    0.05f, 0.7f, 0.1f, 1f
+                                )
+                            addUpdateListener {
+                                params.weight = it.animatedValue as Float
+                                previewBox.requestLayout()
+                            }
+                            start()
+                        }
+                }
                 (previewBox as MaterialCardView).strokeColor =
                     MaterialColors.getColor(
                         this,
@@ -1096,6 +1219,7 @@ class MainActivity : AppCompatActivity() {
                 compareButton.isEnabled = false
                 zoomButton.isEnabled = true
                 changeChip.visibility = View.VISIBLE
+                fadeIn(changeChip, 200)
                 setStatus("Ready. Pick a method, then Enhance photo.")
             } else {
                 setStatus("Could not load that image", isError = true)
@@ -1135,8 +1259,42 @@ class MainActivity : AppCompatActivity() {
                 Color.BLACK
             )
         )
+        val iconRes = when {
+            isError -> R.drawable.ic_error
+            text.startsWith("Done") || text.startsWith("Saved") ->
+                R.drawable.ic_check
+            else -> R.drawable.ic_info
+        }
+        statusIcon.setImageResource(iconRes)
+        statusIcon.imageTintList = ColorStateList.valueOf(
+            MaterialColors.getColor(
+                this,
+                if (isError) {
+                    com.google.android.material.R.attr.colorOnErrorContainer
+                } else {
+                    com.google.android.material.R.attr.colorOnSurfaceVariant
+                },
+                Color.GRAY
+            )
+        )
         statusCard.visibility = View.VISIBLE
         statusLabel.text = text
+        if (!statusShownOnce) {
+            statusShownOnce = true
+            if (!reducedMotion()) {
+                statusCard.alpha = 0f
+                statusCard.translationY =
+                    8f * resources.displayMetrics.density
+                statusCard.animate().alpha(1f).translationY(0f)
+                    .setDuration(200)
+                    .setInterpolator(
+                        android.view.animation.PathInterpolator(
+                            0.05f, 0.7f, 0.1f, 1f
+                        )
+                    )
+                    .start()
+            }
+        }
     }
 
     /** Applies an EXIF orientation to the pixels themselves. */
@@ -1161,17 +1319,29 @@ class MainActivity : AppCompatActivity() {
         return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
     }
 
-    private fun showProgress(show: Boolean) {
-        val vis = if (show) View.VISIBLE else View.GONE
-        progressBar.visibility = vis
-        cancelButton.visibility = vis
-        if (show) progressBar.progress = 0
+    private fun showProgress(show: Boolean, indeterminate: Boolean = false) {
+        if (show) {
+            progressBar.isIndeterminate = indeterminate
+            if (!indeterminate) {
+                progressBar.setProgressCompat(0, false)
+                percentChip.text = "0%"
+                percentChip.visibility = View.VISIBLE
+            } else {
+                percentChip.visibility = View.GONE
+            }
+            progressFloat.visibility = View.VISIBLE
+            fadeIn(progressFloat, 150)
+        } else {
+            progressFloat.visibility = View.GONE
+        }
     }
 
     private fun reportProgress(done: Int, total: Int) {
         mainHandler.post {
             if (!destroyed && total > 0) {
-                progressBar.progress = done * 100 / total
+                val pct = done * 100 / total
+                progressBar.setProgressCompat(pct, true)
+                percentChip.text = "$pct%"
             }
         }
     }
@@ -1195,7 +1365,7 @@ class MainActivity : AppCompatActivity() {
         setBusy(true)
         setStatus("Processing...")
         val tiled = assetFor(chosen) != null
-        if (tiled) showProgress(true)
+        showProgress(true, indeterminate = !tiled)
         executor.execute {
             if (gen != jobGen) return@execute // stale, skip the work
             val out = try {
@@ -1223,19 +1393,37 @@ class MainActivity : AppCompatActivity() {
                     return@post
                 }
                 if (out != null) {
-                    lastResult = out
                     // Only a full run is a saveable result. A fast
                     // preview (defocus radius dialling) clears the
                     // key so Save never writes the quick preview
                     // by mistake.
                     resultKey = if (fast) null
                         else keyFor(chosen, strength, radius, scale)
-                    preview.setImageBitmap(out)
+                    val previous = lastResult ?: previewSource
+                    lastResult = out
+                    if (!reducedMotion() && previous != null &&
+                        previous !== out
+                    ) {
+                        val fade = android.graphics.drawable
+                            .TransitionDrawable(
+                                arrayOf(
+                                    android.graphics.drawable
+                                        .BitmapDrawable(resources, previous),
+                                    android.graphics.drawable
+                                        .BitmapDrawable(resources, out)
+                                )
+                            )
+                        preview.setImageDrawable(fade)
+                        fade.startTransition(250)
+                    } else {
+                        preview.setImageBitmap(out)
+                    }
                     preview.contentDescription =
                         "Processed photo. Hold to see the original"
                     saveButton.isEnabled = true
                     compareButton.isEnabled = true
                     if (compareOn) afterView.setImageBitmap(out)
+                    hapticConfirm()
                     setStatus(
                         "Done: ${methodLabels[chosen]}" +
                             "${backendNote(assetFor(chosen))}. " +
