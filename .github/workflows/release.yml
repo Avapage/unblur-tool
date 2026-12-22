@@ -163,12 +163,15 @@ jobs:
           permission, originals never overwritten.
           EOF
           fi
+          TITLE=$(head -1 release-notes.md | sed 's/^## //')
+          echo "RELEASE_TITLE=$TITLE" >> "$GITHUB_ENV"
           cat release-notes.md
 
       - name: Publish the GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ env.RELEASE_TITLE }}
           files: release-assets/*.apk
           body_path: release-notes.md
 

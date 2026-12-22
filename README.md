@@ -27,7 +27,7 @@ desktop deblurring.
 [![Downloads](https://img.shields.io/github/downloads/Avapage/unblur-tool/total?color=2E7D32)](../../releases)
 [![GitHub stars](https://img.shields.io/github/stars/Avapage/unblur-tool?color=F9A825)](../../stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/Avapage/unblur-tool?color=455A64)](../../commits)
-[![APK size](https://img.shields.io/badge/APK-152%20MB-455A64)](../../releases)
+[![APK size](https://img.shields.io/badge/APK-158%20MB-455A64)](../../releases)
 
 [Android app](#android-app) · [Python CLI](#python-cli) ·
 [How it works](#the-classical-pipeline-v2) ·
@@ -326,7 +326,7 @@ account and no paid tier. Bundled models keep their own open
 licences, listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-### Why is the APK about 152 MB?
+### Why is the APK about 158 MB?
 
 Four AI models are bundled inside the app so it works fully
 offline: Restormer, NAFNet and two Real-ESRGAN variants. Nothing
