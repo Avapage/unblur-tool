@@ -32,7 +32,6 @@
         <item name="colorOnBackground">@color/md_on_background</item>
         <item name="colorError">@color/md_error</item>
         <item name="colorOnError">@color/md_on_error</item>
-        <item name="shapeAppearanceExtraSmallComponent">@style/Shape.Unblur.ExtraSmall</item>
         <item name="shapeAppearanceSmallComponent">@style/Shape.Unblur.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/Shape.Unblur.Medium</item>
         <item name="shapeAppearanceLargeComponent">@style/Shape.Unblur.Large</item>
