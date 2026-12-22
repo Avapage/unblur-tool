@@ -24,7 +24,7 @@
     <color name="md_on_error">#690005</color>
 
     <color name="label_bg">#22393C</color>
-    <color name="status_bg">#173034</color>
     <color name="ic_launcher_background">#006A72</color>
     <color name="dash_stroke">#47666A</color>
 </resources>
+

@@ -14,7 +14,6 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
-import android.os.Build
 import android.app.AlertDialog
 import android.content.res.Configuration
 import android.os.Bundle
@@ -31,6 +30,7 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -48,7 +48,6 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
-import java.io.OutputStream
 import java.nio.FloatBuffer
 import java.util.concurrent.Executors
 import kotlin.math.exp
@@ -115,13 +114,29 @@ class MainActivity : AppCompatActivity() {
      *  of re-running the whole process from zero. */
     private var resultKey: String? = null
 
-    private fun keyFor(chosen: Method, strength: Double): String {
+    private fun keyFor(
+        chosen: Method,
+        strength: Double,
+        radius: Double,
+        scale: Double?
+    ): String {
         val srcId = System.identityHashCode(previewSource)
-        val radiusPart = if (chosen == Method.DEFOCUS) blurRadius else 0.0
-        return "${chosen.name}|$strength|$radiusPart|$srcId"
+        val radiusPart = if (chosen == Method.DEFOCUS) radius else 0.0
+        val scalePart = if (chosen == Method.ENHANCE) scale else null
+        return "${chosen.name}|$strength|$radiusPart|$scalePart|$srcId"
     }
+
+    /** Methods that actually consume the strength slider. */
+    private fun usesStrength(m: Method): Boolean =
+        m == Method.CLASSICAL || m == Method.MATH ||
+            m == Method.DEFOCUS || m == Method.AI_SHARPEN
     private var method: Method = Method.ENHANCE
     private var compareOn: Boolean = false
+    private var busy: Boolean = false
+    private var currentUri: String? = null
+    private var currentIsSample: Boolean = false
+    private var termsDialog: AlertDialog? = null
+    private var legalDialog: AlertDialog? = null
 
     private lateinit var preview: ImageView
     private lateinit var previewBox: View
@@ -145,6 +160,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyHint: View
     private lateinit var statusCard: MaterialCardView
     private lateinit var changeChip: View
+    private lateinit var previewFrame: FrameLayout
+    private lateinit var compareBox: FrameLayout
+    private lateinit var methodGroup: RadioGroup
+    private lateinit var scaleGroup: MaterialButtonToggleGroup
+    private lateinit var adjustCard: View
+    private lateinit var sampleButton: Button
     private var previewDownAt: Long = 0L
     private var peeking: Boolean = false
     private val peekRunnable = Runnable {
@@ -167,8 +188,20 @@ class MainActivity : AppCompatActivity() {
     /** Which execution provider the last AI session actually
      *  got ("NNAPI" or "CPU"), so the screen can say what ran
      *  instead of falling back silently. */
-    @Volatile
-    private var aiBackend: String = ""
+    private val backendByAsset =
+        java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun backendNote(asset: String?): String {
+        val b = asset?.let { backendByAsset[it] } ?: return ""
+        return if (b.isEmpty()) "" else " on $b"
+    }
+
+    private fun assetFor(chosen: Method): String? = when (chosen) {
+        Method.ENHANCE -> esrganAsset
+        Method.AI, Method.AI_SHARPEN -> aiModelAsset
+        Method.AI_DEFOCUS, Method.DEFOCUS_MAX -> defocusModelAsset
+        else -> null
+    }
 
     private val TERMS_VERSION = 1
 
@@ -180,11 +213,13 @@ class MainActivity : AppCompatActivity() {
         including consent of identifiable people where required.
         2. AI methods reconstruct plausible detail, not proven
         detail. Output is not an authentic record and must not be
-        used as forensic, medical or legal evidence.
+        used as forensic, medical, legal or journalistic
+        evidence.
         3. The app collects no data, declares no permissions and
         works fully offline on this device.
-        4. Provided "as is", without warranty. Keep your
-        originals; they are never overwritten.
+        4. Provided "as is", without warranty and with liability
+        limited as the full terms state. Keep your originals;
+        they are never overwritten.
 
         Full texts: tap Full terms, or see TERMS.md and
         PRIVACY.md in the project repository.
@@ -194,9 +229,9 @@ class MainActivity : AppCompatActivity() {
         1. Licence. The source code is MIT licensed. Bundled
         models and libraries keep their own licences (Restormer
         and NAFNet MIT, Real-ESRGAN BSD 3-Clause, ONNX Runtime
-        MIT, Material and AndroidX Apache 2.0), listed in
-        THIRD_PARTY_NOTICES.md and the in-app Privacy and
-        licenses screen.
+        MIT, Material, AndroidX and Kotlin Apache 2.0), listed
+        in THIRD_PARTY_NOTICES.md and the in-app Privacy and
+        licences screen.
 
         2. Your images, your responsibility. You may only process
         images you have the right to process, including consent
@@ -213,21 +248,32 @@ class MainActivity : AppCompatActivity() {
 
         4. Privacy. No data is collected, no account exists, the
         app declares no INTERNET permission and contains no
-        network code. Photos are processed on this device.
-        Saved results are new files and do not copy the original
-        EXIF metadata.
+        network code. Photos are processed on this device. The
+        only stored value is your acceptance of these terms, kept
+        on this device. Saved results are new files and do not
+        copy the original EXIF metadata.
 
-        5. No warranty, limited liability. Provided "as is"
-        without warranty of any kind. To the maximum extent
+        5. No warranty. Provided "as is" without warranty of any
+        kind, express or implied.
+
+        6. Limitation of liability. To the maximum extent
         permitted by law the developer is not liable for claims
         or damages arising from use of the software or output.
 
-        6. Trademarks belong to their owners; mention is for
+        7. Trademarks belong to their owners; mention is for
         attribution only, not endorsement.
 
-        7. These terms are governed by the laws of Indonesia.
-        The current full version lives in TERMS.md and
-        PRIVACY.md in the project repository.
+        8. No support obligation. The software is provided
+        without any obligation to maintain, update or support it.
+
+        9. Takedown. Rights holders who believe the project
+        infringes their rights can report it through the project
+        repository issues.
+
+        10. Changes and governing law. These terms may change;
+        the current version lives in TERMS.md and PRIVACY.md in
+        the project repository, and a material change asks for
+        acceptance again. Governed by the laws of Indonesia.
     """.trimIndent()
 
     private val LEGAL_NOTICE = """
@@ -243,7 +289,7 @@ class MainActivity : AppCompatActivity() {
         and must not be used as forensic, medical or legal
         evidence.
 
-        Licenses: this app is MIT licensed. Bundled AI models:
+        Licences: this app is MIT licensed. Bundled AI models:
         Restormer (Zamir et al., MIT), NAFNet (Chen et al., MIT),
         Real-ESRGAN (Wang et al., BSD 3-Clause). Libraries: ONNX
         Runtime (Microsoft, MIT), Material Components and
@@ -254,14 +300,14 @@ class MainActivity : AppCompatActivity() {
     """.trimIndent()
 
     private val methodLabels = mapOf(
-        Method.ENHANCE to "Enhance (Real-ESRGAN x4)",
+        Method.ENHANCE to "Enhance",
         Method.CLASSICAL to "Classical sharpen",
         Method.MATH to "Mathematical deblur",
-        Method.DEFOCUS to "Defocus fix (disk calculation)",
-        Method.AI to "AI deblur (NAFNet)",
-        Method.AI_DEFOCUS to "AI defocus fix (Restormer)",
-        Method.DEFOCUS_MAX to "AI defocus MAX (Restormer + Real-ESRGAN x4plus)",
-        Method.AI_SHARPEN to "AI deblur + sharpen (NAFNet)"
+        Method.DEFOCUS to "Defocus fix",
+        Method.AI to "AI deblur",
+        Method.AI_DEFOCUS to "AI defocus fix",
+        Method.DEFOCUS_MAX to "AI defocus MAX",
+        Method.AI_SHARPEN to "AI + sharpen"
     )
 
     private val pickCode = 42
@@ -282,7 +328,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingPreview: Runnable? = null
 
     private var ortEnv: OrtEnvironment? = null
-    private val ortSessions = HashMap<String, OrtSession>()
+    private val ortSessions =
+        java.util.concurrent.ConcurrentHashMap<String, OrtSession>()
 
     companion object {
         private const val FULL_MAX = 2048
@@ -295,29 +342,33 @@ class MainActivity : AppCompatActivity() {
 
     private val descriptions = mapOf(
         Method.ENHANCE to "Main mode, fully automatic: a sharpness check picks " +
-            "the working scale (50%, or 35% for very soft photos), Real-ESRGAN " +
-            "x4 rebuilds detail, and the result is resized back to the exact " +
-            "original size. Best first try for soft photos. Offline, slow on " +
-            "big photos.",
+            "the working scale (50%, or 35% for very soft photos, unless " +
+            "overridden in Adjust), Real-ESRGAN x4 rebuilds detail, and the " +
+            "result is resized back to the loaded size. Photos load at up " +
+            "to 2048 px. Best first try for soft photos. Offline, slow.",
         Method.CLASSICAL to "Fast detail boost for slight softness. " +
             "Sharpening, not true deblurring.",
-        Method.MATH to "Pure calculation, Gaussian kernel. For mild softness. " +
-            "Strength 2 or higher runs a second pass.",
+        Method.MATH to "Pure calculation, Gaussian kernel, blind blur " +
+            "estimation. For mild softness, up to 1024 px. Strength 2 or " +
+            "higher runs a second pass.",
         Method.DEFOCUS to "Pure calculation with the true defocus disk kernel. " +
             "Best for mild to moderate blur (radius up to about 10). Drag the " +
-            "radius slider until the edges snap, then Process.",
+            "radius slider until the edges snap, then tap Enhance photo. " +
+            "Up to 1024 px.",
         Method.AI to "NAFNet, for motion blur smeared one way (camera shake). " +
             "Offline, up to 1280 px, slow.",
         Method.AI_DEFOCUS to "Restormer, trained on real out of focus photos. " +
-            "One tap, no settings. Strongest lane at every blur size tested. " +
+            "One tap, no settings. Strongest faithful lane at every blur size " +
+            "tested. " +
             "Offline, up to 2048 px, slow.",
         Method.DEFOCUS_MAX to "Two models in sequence: Restormer removes the " +
             "defocus, then Real-ESRGAN x4plus rebuilds texture and the result " +
             "is resized back. On heavy blur it measured 15 to 20 times the " +
-            "edge energy of Restormer alone, the sharpest looking output in " +
+            "edge energy of Restormer alone, the sharpest-looking output in " +
             "the app, but the finest detail is synthesised, not recovered. " +
             "Offline, up to 1024 px, very slow.",
-        Method.AI_SHARPEN to "NAFNet pass plus a light sharpen. Slowest."
+        Method.AI_SHARPEN to "NAFNet pass plus a light sharpen, for motion " +
+            "blur that also needs crispness. Slower than AI deblur."
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -341,8 +392,8 @@ class MainActivity : AppCompatActivity() {
         val stickyBar = findViewById<View>(R.id.stickyBar)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val side = (16 * resources.displayMetrics.density).toInt()
-            val edge = (12 * resources.displayMetrics.density).toInt()
+            val side = resources.getDimensionPixelSize(R.dimen.screen_padding)
+            val edge = resources.getDimensionPixelSize(R.dimen.bar_padding)
             v.setPadding(side, bars.top + edge, side, 0)
             stickyBar.setPadding(side, edge, side, bars.bottom + edge)
             insets
@@ -378,6 +429,27 @@ class MainActivity : AppCompatActivity() {
         emptyHint = findViewById(R.id.emptyHint)
         statusCard = findViewById(R.id.statusCard)
         changeChip = findViewById(R.id.changeChip)
+        previewFrame = findViewById(R.id.previewFrame)
+        compareBox = findViewById(R.id.compareBox)
+        methodGroup = findViewById(R.id.methodGroup)
+        scaleGroup = findViewById(R.id.scaleGroup)
+        adjustCard = findViewById(R.id.adjustCard)
+        sampleButton = findViewById(R.id.sampleButton)
+        // Dashed empty-state border follows dynamic color like
+        // every other surface.
+        (emptyHint.background as? android.graphics.drawable.GradientDrawable)
+            ?.mutate()
+            ?.let { it as android.graphics.drawable.GradientDrawable }
+            ?.setStroke(
+                (1.5f * resources.displayMetrics.density).toInt(),
+                MaterialColors.getColor(
+                    this,
+                    com.google.android.material.R.attr.colorOutlineVariant,
+                    Color.GRAY
+                ),
+                7f * resources.displayMetrics.density,
+                5f * resources.displayMetrics.density
+            )
         changeChip.setOnClickListener { openPicker() }
         styleMethodLabels()
         val pillTint = ColorStateList.valueOf(
@@ -396,29 +468,21 @@ class MainActivity : AppCompatActivity() {
         cancelButton.setOnClickListener {
             cancelRequested = true
             jobGen++
-            setStatus("Cancelling...")
+            showProgress(false)
+            setBusy(false)
+            setStatus("Cancelled")
         }
 
         findViewById<Button>(R.id.legalButton).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Privacy and licenses")
+            legalDialog = AlertDialog.Builder(this)
+                .setTitle("Privacy and licences")
                 .setMessage(LEGAL_NOTICE)
                 .setPositiveButton("Close", null)
                 .show()
         }
         requireTermsAcceptance()
 
-        findViewById<Button>(R.id.sampleButton).setOnClickListener {
-            setStatus("Loading sample photo...")
-            executor.execute {
-                val bmp = try {
-                    assets.open("sample.jpg").use { BitmapFactory.decodeStream(it) }
-                } catch (e: Exception) {
-                    null
-                }
-                onImageLoaded(bmp)
-            }
-        }
+        sampleButton.setOnClickListener { loadSample() }
 
         val group = findViewById<RadioGroup>(R.id.methodGroup)
         group.setOnCheckedChangeListener { _, checkedId ->
@@ -438,13 +502,20 @@ class MainActivity : AppCompatActivity() {
             radiusSlider.visibility = radiusVis
             val scaleVis = if (method == Method.ENHANCE) View.VISIBLE else View.GONE
             scaleLabel.visibility = scaleVis
-            findViewById<MaterialButtonToggleGroup>(R.id.scaleGroup).visibility = scaleVis
+            scaleGroup.visibility = scaleVis
+            val strengthVis = if (usesStrength(method)) View.VISIBLE else View.GONE
+            strengthLabel.visibility = strengthVis
+            slider.visibility = strengthVis
+            // No Adjust card at all when the method has no settings.
+            adjustCard.visibility = if (
+                usesStrength(method) || method == Method.ENHANCE
+            ) View.VISIBLE else View.GONE
             if (previewSource != null && method == Method.CLASSICAL) processPreview()
             if (previewSource != null && method == Method.DEFOCUS) processPreview(fast = true)
         }
         methodDesc.text = descriptions[Method.ENHANCE]
 
-        findViewById<MaterialButtonToggleGroup>(R.id.scaleGroup)
+        scaleGroup
             .addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (isChecked) {
                     scaleOverride = when (checkedId) {
@@ -478,21 +549,13 @@ class MainActivity : AppCompatActivity() {
             val result = lastResult
             val src = previewSource
             if (result == null || src == null) {
-                Toast.makeText(this, "Process an image first, then compare", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this, "Enhance a photo first, then compare",
+                    Toast.LENGTH_SHORT
+                ).show()
                 return@setOnClickListener
             }
-            compareOn = !compareOn
-            if (compareOn) {
-                beforeView.setImageBitmap(src)
-                afterView.setImageBitmap(result)
-                previewBox.visibility = View.GONE
-                compareRow.visibility = View.VISIBLE
-                compareButton.text = "Hide compare"
-            } else {
-                previewBox.visibility = View.VISIBLE
-                compareRow.visibility = View.GONE
-                compareButton.text = "Compare"
-            }
+            setCompare(!compareOn)
         }
 
         // Empty state: tap the preview to pick a photo. Loaded:
@@ -550,6 +613,11 @@ class MainActivity : AppCompatActivity() {
                 info: AccessibilityNodeInfo
             ) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
+                if (previewSource == null) {
+                    info.addAction(
+                        AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK
+                    )
+                }
                 if (lastResult != null) {
                     info.addAction(
                         AccessibilityNodeInfo.AccessibilityAction(
@@ -565,6 +633,13 @@ class MainActivity : AppCompatActivity() {
                 action: Int,
                 args: Bundle?
             ): Boolean {
+                if (action ==
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK.id &&
+                    previewSource == null
+                ) {
+                    openPicker()
+                    return true
+                }
                 if (action == R.id.peek_action) {
                     if (peeking) {
                         lastResult?.let { preview.setImageBitmap(it) }
@@ -586,69 +661,290 @@ class MainActivity : AppCompatActivity() {
         slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
             override fun onStartTrackingTouch(slider: Slider) {}
             override fun onStopTrackingTouch(slider: Slider) {
-                if (method != Method.AI && previewSource != null) {
+                if (usesStrength(method) && previewSource != null) {
                     pendingPreview?.let { mainHandler.removeCallbacks(it) }
                     processPreview()
                 }
             }
         })
 
-        saveButton.setOnClickListener {
-            val src = original ?: return@setOnClickListener
-            val strength = slider.value.toInt() / 100.0
-            val chosen = method
-            // If the current settings match the last full Process
-            // run, save that result directly: no reprocessing,
-            // no progress restarting from zero.
-            val cached = lastResult
-            if (cached != null && resultKey != null && resultKey == keyFor(chosen, strength)) {
-                saveBitmap(cached)
-                setStatus(
-                    "Saved the processed result " +
-                        "(${methodLabels[chosen]}, no reprocessing)"
-                )
-                return@setOnClickListener
-            }
-            setStatus("Processing full resolution...")
-            saveButton.isEnabled = false
-            cancelRequested = false
-            val tiledSave = chosen == Method.ENHANCE || chosen == Method.AI ||
-                chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN ||
-                chosen == Method.DEFOCUS_MAX
-            if (tiledSave) showProgress(true)
+        saveButton.setOnClickListener { saveCurrent() }
+    }
+
+    /** Expected full-save dimensions for a method, so a cached
+     *  preview result is only reused when it already is the full
+     *  output size. */
+    private fun expectedSaveDims(chosen: Method): Pair<Int, Int>? {
+        val src = original ?: return null
+        val cap = when (chosen) {
+            Method.MATH, Method.DEFOCUS, Method.DEFOCUS_MAX -> MATH_MAX
+            Method.AI, Method.AI_SHARPEN -> AI_MAX
+            else -> FULL_MAX
+        }
+        val longest = max(src.width, src.height)
+        if (longest <= cap) return src.width to src.height
+        val scale = cap.toDouble() / longest
+        return max(1, (src.width * scale).toInt()) to
+            max(1, (src.height * scale).toInt())
+    }
+
+    private fun saveCurrent() {
+        val src = original ?: return
+        if (busy) return
+        val strength = slider.value.toInt() / 100.0
+        val chosen = method
+        val radius = blurRadius
+        val scale = scaleOverride
+        val key = keyFor(chosen, strength, radius, scale)
+        val cached = lastResult
+        val dims = expectedSaveDims(chosen)
+        val cachedIsFull = cached != null && dims != null &&
+            cached.width == dims.first && cached.height == dims.second
+        setBusy(true)
+        cancelRequested = false
+        val gen = ++jobGen
+        if (cached != null && cachedIsFull && resultKey == key) {
             executor.execute {
-                val out = runMethod(
-                    src, chosen, strength, fullRes = true,
-                    onProgress = { d, t -> reportProgress(d, t) }
-                ) { text ->
-                    mainHandler.post { setStatus(text, announce = false) }
-                }
+                val ok = saveBitmap(cached)
                 mainHandler.post {
-                    if (tiledSave) showProgress(false)
-                    if (!destroyed) {
-                        if (out != null) {
-                            saveBitmap(out)
-                            setStatus(
-                                "Saved (${methodLabels[chosen]}) " +
-                                    "to Pictures/UnblurTool"
-                            )
-                        } else {
-                            setStatus("Failed: ${methodLabels[chosen]} could not run", isError = true)
-                        }
+                    setBusy(false)
+                    if (destroyed) return@post
+                    if (ok) {
+                        setStatus(
+                            "Saved ${cached.width} x ${cached.height} " +
+                                "(${methodLabels[chosen]}" +
+                                "${backendNote(assetFor(chosen))}) " +
+                                "to Pictures/UnblurTool"
+                        )
+                    } else {
+                        setStatus("Save failed", isError = true)
                     }
-                    saveButton.isEnabled = true
+                }
+            }
+            return
+        }
+        setStatus("Processing for save...")
+        val tiledSave = assetFor(chosen) != null
+        if (tiledSave) showProgress(true)
+        executor.execute {
+            if (gen != jobGen) return@execute
+            val out = try {
+                runMethod(
+                    src, chosen, strength, radius, scale,
+                    fullRes = true,
+                    onProgress = { d, t ->
+                        if (gen == jobGen) reportProgress(d, t)
+                    }
+                ) { text ->
+                    if (gen == jobGen) {
+                        mainHandler.post { setStatus(text, announce = false) }
+                    }
+                }
+            } catch (e: Throwable) {
+                null
+            }
+            val saved = if (out != null && !cancelRequested) {
+                saveBitmap(out)
+            } else {
+                false
+            }
+            mainHandler.post {
+                if (gen != jobGen) return@post
+                showProgress(false)
+                setBusy(false)
+                if (destroyed) return@post
+                when {
+                    cancelRequested -> setStatus("Cancelled")
+                    out != null && saved -> {
+                        lastResult = out
+                        resultKey = key
+                        preview.setImageBitmap(out)
+                        if (compareOn) afterView.setImageBitmap(out)
+                        compareButton.isEnabled = true
+                        setStatus(
+                            "Saved ${out.width} x ${out.height} " +
+                                "(${methodLabels[chosen]}" +
+                                "${backendNote(assetFor(chosen))}) " +
+                                "to Pictures/UnblurTool"
+                        )
+                    }
+                    out != null -> setStatus("Save failed", isError = true)
+                    else -> setStatus(
+                        "Failed: ${methodLabels[chosen]} could not run",
+                        isError = true
+                    )
                 }
             }
         }
     }
 
+    /** One busy rule for every job: controls that could queue or
+     *  mutate a running job are disabled, Cancel stays live. */
+    private fun setBusy(value: Boolean) {
+        busy = value
+        processButton.isEnabled = !value && previewSource != null
+        saveButton.isEnabled = !value && lastResult != null
+        for (i in 0 until methodGroup.childCount) {
+            methodGroup.getChildAt(i).isEnabled = !value
+        }
+        slider.isEnabled = !value
+        radiusSlider.isEnabled = !value
+        for (i in 0 until scaleGroup.childCount) {
+            scaleGroup.getChildAt(i).isEnabled = !value
+        }
+        changeChip.isEnabled = !value
+        sampleButton.isEnabled = !value
+    }
+
+    private fun setCompare(on: Boolean) {
+        compareOn = on
+        val chipParent = changeChip.parent as? android.view.ViewGroup
+        if (on) {
+            beforeView.setImageBitmap(previewSource)
+            afterView.setImageBitmap(lastResult)
+            previewBox.visibility = View.GONE
+            compareBox.visibility = View.VISIBLE
+            compareButton.text = "Hide compare"
+            if (chipParent !== compareBox) {
+                chipParent?.removeView(changeChip)
+                compareBox.addView(changeChip)
+            }
+        } else {
+            previewBox.visibility = View.VISIBLE
+            compareBox.visibility = View.GONE
+            compareButton.text = "Compare"
+            if (chipParent !== previewFrame) {
+                chipParent?.removeView(changeChip)
+                previewFrame.addView(changeChip)
+            }
+        }
+    }
+
+    private fun loadSample() {
+        setStatus("Loading sample photo...")
+        executor.execute {
+            val bmp = try {
+                assets.open("sample.jpg").use { BitmapFactory.decodeStream(it) }
+            } catch (e: Throwable) {
+                null
+            }
+            onImageLoaded(bmp, uri = null, isSample = true)
+        }
+    }
+
+    private fun loadUri(uri: Uri) {
+        setStatus("Loading image...")
+        executor.execute {
+            val bmp = decodeSampled(uri)
+            onImageLoaded(bmp, uri = uri.toString(), isSample = false)
+        }
+    }
+
+    /** Bounds-first sampled decode: a 200 MP photo must not be
+     *  allocated at native size just to be downscaled after. */
+    private fun decodeSampled(uri: Uri): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            var sample = 1
+            while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 4096) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val raw = contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, opts)
+            } ?: return null
+            val orientation = try {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    ExifInterface(stream).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                } ?: ExifInterface.ORIENTATION_NORMAL
+            } catch (e: Exception) {
+                ExifInterface.ORIENTATION_NORMAL
+            }
+            applyOrientation(raw, orientation)
+        } catch (e: Throwable) {
+            null
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("uri", currentUri)
+        outState.putBoolean("sample", currentIsSample)
+        outState.putString("method", method.name)
+        outState.putInt("strength", slider.value.toInt())
+        outState.putDouble("radius", blurRadius)
+        outState.putDouble("scale", scaleOverride ?: -1.0)
+        outState.putBoolean("zoom", zoomFill)
+    }
+
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        // View state restores the widgets but not the fields
+        // behind them; re-apply both from the saved values.
+        val restored = try {
+            Method.valueOf(
+                savedInstanceState.getString("method") ?: Method.ENHANCE.name
+            )
+        } catch (e: Exception) {
+            Method.ENHANCE
+        }
+        methodGroup.check(
+            when (restored) {
+                Method.CLASSICAL -> R.id.methodClassical
+                Method.MATH -> R.id.methodMath
+                Method.DEFOCUS -> R.id.methodDefocus
+                Method.AI -> R.id.methodAi
+                Method.AI_DEFOCUS -> R.id.methodAiDefocus
+                Method.DEFOCUS_MAX -> R.id.methodDefocusMax
+                Method.AI_SHARPEN -> R.id.methodAiSharpen
+                Method.ENHANCE -> R.id.methodEnhance
+            }
+        )
+        slider.value = savedInstanceState.getInt("strength", 100).toFloat()
+        blurRadius = savedInstanceState.getDouble("radius", 5.0)
+        radiusSlider.value = (blurRadius * 2 - 4).toFloat()
+        val savedScale = savedInstanceState.getDouble("scale", -1.0)
+        scaleGroup.check(
+            when (savedScale) {
+                0.5 -> R.id.scale50
+                0.35 -> R.id.scale35
+                else -> R.id.scaleAuto
+            }
+        )
+        if (savedInstanceState.getBoolean("zoom", false) && !zoomFill) {
+            zoomButton.performClick()
+        }
+        val uri = savedInstanceState.getString("uri")
+        when {
+            uri != null -> loadUri(Uri.parse(uri))
+            savedInstanceState.getBoolean("sample", false) -> loadSample()
+        }
+    }
+
     override fun onDestroy() {
         destroyed = true
+        cancelRequested = true
         jobGen++
-        for (s in ortSessions.values) {
-            try { s.close() } catch (e: Exception) { }
+        mainHandler.removeCallbacksAndMessages(null)
+        termsDialog?.dismiss()
+        legalDialog?.dismiss()
+        // Close sessions on the executor thread, after any running
+        // inference observes cancellation, never under it.
+        executor.execute {
+            for (session in ortSessions.values) {
+                try { session.close() } catch (e: Exception) { }
+            }
+            ortSessions.clear()
         }
-        executor.shutdownNow()
+        executor.shutdown()
         super.onDestroy()
     }
 
@@ -657,33 +953,12 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != pickCode || resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
-        setStatus("Loading image...")
-        executor.execute {
-            val bmp = try {
-                val raw = contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)
-                }
-                // BitmapFactory ignores EXIF orientation, which
-                // made rotated photos display and save sideways.
-                // Read the tag from a second stream and bake the
-                // rotation into the pixels; saved JPEGs then need
-                // no orientation tag of their own.
-                val orientation = try {
-                    contentResolver.openInputStream(uri)?.use { stream ->
-                        ExifInterface(stream).getAttributeInt(
-                            ExifInterface.TAG_ORIENTATION,
-                            ExifInterface.ORIENTATION_NORMAL
-                        )
-                    } ?: ExifInterface.ORIENTATION_NORMAL
-                } catch (e: Exception) {
-                    ExifInterface.ORIENTATION_NORMAL
-                }
-                if (raw != null) applyOrientation(raw, orientation) else null
-            } catch (e: Exception) {
-                null
-            }
-            onImageLoaded(bmp)
-        }
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (e: Exception) { /* grant may not be persistable */ }
+        loadUri(uri)
     }
 
     /** First-launch consent: the app cannot be used until the
@@ -696,7 +971,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Terms of use")
+            .setTitle("Terms of Use")
             .setMessage(TERMS_SUMMARY)
             .setCancelable(false)
             .setPositiveButton("I agree") { _, _ ->
@@ -711,6 +986,7 @@ class MainActivity : AppCompatActivity() {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
                 .setOnClickListener { dialog.setMessage(TERMS_FULL) }
         }
+        termsDialog = dialog
         dialog.show()
     }
 
@@ -719,7 +995,14 @@ class MainActivity : AppCompatActivity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
         }
-        startActivityForResult(intent, pickCode)
+        try {
+            startActivityForResult(intent, pickCode)
+        } catch (e: android.content.ActivityNotFoundException) {
+            Toast.makeText(
+                this, "No photo picker found on this device",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     /** Two-line method labels: plain title, muted subtitle with
@@ -733,7 +1016,7 @@ class MainActivity : AppCompatActivity() {
         val labels = listOf(
             R.id.methodEnhance to
                 ("Enhance" to
-                    "Automatic, Real-ESRGAN, slow, native size out"),
+                    "Automatic, Real-ESRGAN, slow, same size out"),
             R.id.methodClassical to
                 ("Classical sharpen" to "Fast, manual strength slider"),
             R.id.methodMath to
@@ -752,7 +1035,7 @@ class MainActivity : AppCompatActivity() {
                 ("AI defocus MAX" to
                     "Restormer + Real-ESRGAN, very slow, up to 1024 px"),
             R.id.methodAiSharpen to
-                ("AI + sharpen" to "NAFNet plus sharpen, slowest")
+                ("AI + sharpen" to "NAFNet plus sharpen, slower")
         )
         for ((id, pair) in labels) {
             val (title, subtitle) = pair
@@ -771,20 +1054,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun onImageLoaded(bmp: Bitmap?) {
+    private fun onImageLoaded(
+        bmp: Bitmap?,
+        uri: String?,
+        isSample: Boolean
+    ) {
         mainHandler.post {
+            if (destroyed) return@post
             if (bmp != null) {
+                // Invalidate any job still running on the previous
+                // photo before swapping state, so its result can
+                // never land on, or be saved as, the new photo.
+                jobGen++
+                cancelRequested = true
+                showProgress(false)
+                setBusy(false)
+                currentUri = uri
+                currentIsSample = isSample
                 original = downscale(bmp, FULL_MAX)
                 previewSource = downscale(original!!, PREVIEW_MAX)
                 lastResult = null
                 resultKey = null
-                if (compareOn) {
-                    compareOn = false
-                    previewBox.visibility = View.VISIBLE
-                    compareRow.visibility = View.GONE
-                    compareButton.text = "Compare"
-                }
+                if (compareOn) setCompare(false)
                 preview.setImageBitmap(previewSource)
+                preview.contentDescription =
+                    "Loaded photo. Enhance it, then hold to see " +
+                        "the original"
                 emptyHint.visibility = View.GONE
                 (previewBox.layoutParams as LinearLayout.LayoutParams)
                     .weight = 1.4f
@@ -798,7 +1093,7 @@ class MainActivity : AppCompatActivity() {
                 previewBox.requestLayout()
                 saveButton.isEnabled = false
                 processButton.isEnabled = true
-                compareButton.isEnabled = true
+                compareButton.isEnabled = false
                 zoomButton.isEnabled = true
                 changeChip.visibility = View.VISIBLE
                 setStatus("Ready. Pick a method, then Enhance photo.")
@@ -890,50 +1185,67 @@ class MainActivity : AppCompatActivity() {
 
     private fun processPreview(fast: Boolean = false) {
         val src = previewSource ?: return
+        if (busy || destroyed) return
         val strength = slider.value.toInt() / 100.0
         val chosen = method
+        val radius = blurRadius
+        val scale = scaleOverride
         val gen = ++jobGen
         cancelRequested = false
+        setBusy(true)
         setStatus("Processing...")
-        val tiled = chosen == Method.ENHANCE || chosen == Method.AI ||
-            chosen == Method.AI_DEFOCUS || chosen == Method.AI_SHARPEN ||
-            chosen == Method.DEFOCUS_MAX
+        val tiled = assetFor(chosen) != null
         if (tiled) showProgress(true)
         executor.execute {
-            val out = runMethod(
-                src, chosen, strength, fullRes = false, fast = fast,
-                onProgress = { d, t -> if (gen == jobGen) reportProgress(d, t) }
-            ) { text ->
-                if (gen == jobGen) mainHandler.post { setStatus(text, announce = false) }
+            if (gen != jobGen) return@execute // stale, skip the work
+            val out = try {
+                runMethod(
+                    src, chosen, strength, radius, scale,
+                    fullRes = false, fast = fast,
+                    onProgress = { d, t ->
+                        if (gen == jobGen) reportProgress(d, t)
+                    }
+                ) { text ->
+                    if (gen == jobGen) {
+                        mainHandler.post { setStatus(text, announce = false) }
+                    }
+                }
+            } catch (e: Throwable) {
+                null
             }
             mainHandler.post {
-                if (tiled) showProgress(false)
+                if (gen != jobGen) return@post // superseded or cancelled
+                showProgress(false)
+                setBusy(false)
+                if (destroyed) return@post
                 if (cancelRequested) {
                     setStatus("Cancelled")
                     return@post
                 }
-                if (gen != jobGen) return@post // superseded by a newer job
                 if (out != null) {
                     lastResult = out
                     // Only a full run is a saveable result. A fast
                     // preview (defocus radius dialling) clears the
                     // key so Save never writes the quick preview
                     // by mistake.
-                    resultKey = if (fast) null else keyFor(chosen, strength)
+                    resultKey = if (fast) null
+                        else keyFor(chosen, strength, radius, scale)
                     preview.setImageBitmap(out)
+                    preview.contentDescription =
+                        "Processed photo. Hold to see the original"
                     saveButton.isEnabled = true
+                    compareButton.isEnabled = true
                     if (compareOn) afterView.setImageBitmap(out)
-                    val backendNote = if (tiled && aiBackend.isNotEmpty()) {
-                        " on $aiBackend"
-                    } else {
-                        ""
-                    }
                     setStatus(
-                        "Done: ${methodLabels[chosen]}$backendNote. " +
+                        "Done: ${methodLabels[chosen]}" +
+                            "${backendNote(assetFor(chosen))}. " +
                             "Hold the photo for the original."
                     )
                 } else {
-                    setStatus("Failed: ${methodLabels[chosen]} could not run", isError = true)
+                    setStatus(
+                        "Failed: ${methodLabels[chosen]} could not run",
+                        isError = true
+                    )
                 }
             }
         }
@@ -945,16 +1257,18 @@ class MainActivity : AppCompatActivity() {
         src: Bitmap,
         chosen: Method,
         strength: Double,
+        radius: Double,
+        scale: Double?,
         fullRes: Boolean,
         fast: Boolean = false,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
         onStatus: (String) -> Unit
     ): Bitmap? {
         return when (chosen) {
-            Method.ENHANCE -> runEnhance(src, onStatus, onProgress)
+            Method.ENHANCE -> runEnhance(src, scale, onStatus, onProgress)
             Method.CLASSICAL -> pipeline(src, strength)
             Method.MATH -> pipelineMath(src, strength, onStatus)
-            Method.DEFOCUS -> pipelineDefocus(src, blurRadius, strength, onStatus, fast)
+            Method.DEFOCUS -> pipelineDefocus(src, radius, strength, onStatus, fast)
             Method.AI -> {
                 val capped = if (fullRes) downscale(src, AI_MAX) else src
                 runAiModel(capped, aiModelAsset, 384, 32) { done, total ->
@@ -979,7 +1293,7 @@ class MainActivity : AppCompatActivity() {
                 val capped = downscale(src, 1024)
                 val restored = runAiModel(capped, defocusModelAsset, 256, 16) { done, total ->
                     onStatus("AI defocus MAX, Restormer: tile $done of $total")
-                    onProgress(done, total)
+                    onProgress(done * 50 / total, 100)
                 } ?: return null
                 val srIn = if (max(restored.width, restored.height) > 768) {
                     downscale(restored, 768)
@@ -988,7 +1302,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 val sr = runSrModel(srIn, x4plusAsset, 256, 32) { done, total ->
                     onStatus("AI defocus MAX, Real-ESRGAN: tile $done of $total")
-                    onProgress(done, total)
+                    onProgress(50 + done * 50 / total, 100)
                 } ?: return null
                 Bitmap.createScaledBitmap(sr, restored.width, restored.height, true)
             }
@@ -1033,6 +1347,7 @@ class MainActivity : AppCompatActivity() {
      *  exceed 3072 px on a side. */
     private fun runEnhance(
         src: Bitmap,
+        scaleOverride: Double?,
         onStatus: (String) -> Unit,
         onProgress: (Int, Int) -> Unit
     ): Bitmap? {
@@ -1042,7 +1357,13 @@ class MainActivity : AppCompatActivity() {
             scale = if (sharpnessRatio(src) <= 1.04) 0.35 else 0.5
         }
         var s = scale
-        while (max(src.width, src.height) * s * 4 > 3072 && s > 0.1) {
+        // Bound both the x4 side and the x4 pixel count: a square
+        // image at the side cap alone allocates hundreds of MB of
+        // float accumulators.
+        while (s > 0.1 &&
+            (max(src.width, src.height) * s * 4 > 3072 ||
+                src.width * s * 4 * (src.height * s * 4) > 6_300_000)
+        ) {
             s *= 0.8
         }
         onStatus("Enhance: working at ${(s * 100).toInt()}%")
@@ -1065,7 +1386,10 @@ class MainActivity : AppCompatActivity() {
         if (longest <= maxSide) return bmp
         val scale = maxSide.toDouble() / longest
         return Bitmap.createScaledBitmap(
-            bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true
+            bmp,
+            max(1, (bmp.width * scale).toInt()),
+            max(1, (bmp.height * scale).toInt()),
+            true
         )
     }
 
@@ -1081,6 +1405,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun immerkaer(y: FloatArray, w: Int, h: Int): Double {
+        if (w < 3 || h < 3) return 0.0
         var sum = 0.0
         for (yy in 1 until h - 1) {
             for (xx in 1 until w - 1) {
@@ -1363,35 +1688,43 @@ class MainActivity : AppCompatActivity() {
         return try {
             val env = OrtEnvironment.getEnvironment()
             ortEnv = env
-            val modelBytes = assets.open(asset).readBytes()
-            var nnapiAdded = false
+            val modelBytes = assets.open(asset).use { it.readBytes() }
             var backend = "CPU"
             val session = try {
                 val opts = OrtSession.SessionOptions()
                 opts.setIntraOpNumThreads(4)
-                opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                opts.setOptimizationLevel(
+                    OrtSession.SessionOptions.OptLevel.ALL_OPT
+                )
+                var nnapiAdded = false
                 try {
                     opts.addNnapi()
                     nnapiAdded = true
                 } catch (e: Exception) { /* CPU only options */ }
-                val created = env.createSession(modelBytes, opts)
+                val created = opts.use { env.createSession(modelBytes, it) }
                 if (nnapiAdded) backend = "NNAPI"
                 created
             } catch (e: Exception) {
                 val opts = OrtSession.SessionOptions()
                 opts.setIntraOpNumThreads(4)
-                env.createSession(modelBytes, opts)
+                opts.use { env.createSession(modelBytes, it) }
             }
-            aiBackend = backend
+            backendByAsset[asset] = backend
             ortSessions[asset] = session
             session
-        } catch (e: Exception) {
-            mainHandler.post {
-                Toast.makeText(
-                    this,
-                    "AI model failed to load (${e.javaClass.simpleName}). The other methods still work.",
-                    Toast.LENGTH_LONG
-                ).show()
+        } catch (e: Throwable) {
+            if (!destroyed) {
+                mainHandler.post {
+                    if (!destroyed) {
+                        Toast.makeText(
+                            this,
+                            "AI model failed to load " +
+                                "(${e.javaClass.simpleName}). " +
+                                "The other methods still work.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             }
             null
         }
@@ -1474,7 +1807,10 @@ class MainActivity : AppCompatActivity() {
 
         for (ty in ys) {
             for (tx in xs) {
-                if (cancelRequested) return null
+                if (cancelRequested) {
+                    if (padded !== src) padded.recycle()
+                    return null
+                }
                 val tileBmp = Bitmap.createBitmap(padded, tx, ty, tile, tile)
                 tileBmp.getPixels(tilePx, 0, tile, 0, 0, tile, tile)
                 for (i in tilePx.indices) {
@@ -1487,7 +1823,13 @@ class MainActivity : AppCompatActivity() {
                     env, FloatBuffer.wrap(inputData),
                     longArrayOf(1, 3, tile.toLong(), tile.toLong())
                 )
-                val result = session.run(mapOf(inputName to tensor))
+                val result = try {
+                    session.run(mapOf(inputName to tensor))
+                } catch (e: Throwable) {
+                    tensor.close()
+                    tileBmp.recycle()
+                    throw e
+                }
                 val outTensor = result[0] as OnnxTensor
                 val buf = outTensor.floatBuffer
                 val hasLeft = tx > 0
@@ -1525,6 +1867,7 @@ class MainActivity : AppCompatActivity() {
                 outPx[yy * src.width + xx] = Color.rgb(r, g, b)
             }
         }
+        if (padded !== src) padded.recycle()
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         out.setPixels(outPx, 0, src.width, 0, 0, src.width, src.height)
         return out
@@ -1564,7 +1907,10 @@ class MainActivity : AppCompatActivity() {
 
         for (ty in ys) {
             for (tx in xs) {
-                if (cancelRequested) return null
+                if (cancelRequested) {
+                    if (padded !== src) padded.recycle()
+                    return null
+                }
                 val tileBmp = Bitmap.createBitmap(padded, tx, ty, tile, tile)
                 tileBmp.getPixels(tilePx, 0, tile, 0, 0, tile, tile)
                 for (i in tilePx.indices) {
@@ -1577,7 +1923,13 @@ class MainActivity : AppCompatActivity() {
                     env, FloatBuffer.wrap(inputData),
                     longArrayOf(1, 3, tile.toLong(), tile.toLong())
                 )
-                val result = session.run(mapOf(inputName to tensor))
+                val result = try {
+                    session.run(mapOf(inputName to tensor))
+                } catch (e: Throwable) {
+                    tensor.close()
+                    tileBmp.recycle()
+                    throw e
+                }
                 val outTensor = result[0] as OnnxTensor
                 val buf = outTensor.floatBuffer
                 val ox = tx * 4
@@ -1619,6 +1971,7 @@ class MainActivity : AppCompatActivity() {
                 outPx[yy * outW + xx] = Color.rgb(r, g, b)
             }
         }
+        if (padded !== src) padded.recycle()
         val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         out.setPixels(outPx, 0, outW, 0, 0, outW, outH)
         return out
@@ -1721,28 +2074,59 @@ class MainActivity : AppCompatActivity() {
     private fun clamp(v: Double, lo: Double, hi: Double): Double = max(lo, min(hi, v))
     private fun clampF(v: Float, lo: Float, hi: Float): Float = max(lo, min(hi, v))
 
-    private fun saveBitmap(bmp: Bitmap) {
+    /** Writes a new JPEG to Pictures/UnblurTool. Runs off the UI
+     *  thread. Returns true only when bytes actually landed; a
+     *  failed write deletes its MediaStore row instead of leaving
+     *  an orphan. */
+    private fun saveBitmap(bmp: Bitmap): Boolean {
         val name = "unblur_${System.currentTimeMillis()}.jpg"
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= 29) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/UnblurTool")
-            }
+            put(
+                MediaStore.Images.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/UnblurTool"
+            )
+            put(MediaStore.Images.Media.IS_PENDING, 1)
         }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        if (uri == null) {
-            Toast.makeText(this, "Save failed", Toast.LENGTH_SHORT).show()
-            return
+        val uri = try {
+            contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+            )
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        val toWrite = if (bmp.hasAlpha()) {
+            val flat = Bitmap.createBitmap(
+                bmp.width, bmp.height, Bitmap.Config.ARGB_8888
+            )
+            val canvas = Canvas(flat)
+            canvas.drawColor(Color.WHITE)
+            canvas.drawBitmap(bmp, 0f, 0f, null)
+            flat
+        } else {
+            bmp
         }
-        var stream: OutputStream? = null
+        val ok = try {
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                toWrite.compress(Bitmap.CompressFormat.JPEG, 95, stream)
+            } ?: false
+        } catch (e: Exception) {
+            false
+        }
+        if (toWrite !== bmp) toWrite.recycle()
+        if (!ok) {
+            try { contentResolver.delete(uri, null, null) }
+            catch (e: Exception) { }
+            return false
+        }
+        val done = ContentValues().apply {
+            put(MediaStore.Images.Media.IS_PENDING, 0)
+        }
         try {
-            stream = contentResolver.openOutputStream(uri)
-            stream?.let { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-            Toast.makeText(this, "Saved to Pictures/UnblurTool", Toast.LENGTH_SHORT).show()
-        } finally {
-            stream?.close()
-        }
+            contentResolver.update(uri, done, null, null)
+        } catch (e: Exception) { }
+        return true
     }
 }
 

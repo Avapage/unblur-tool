@@ -39,8 +39,8 @@ jobs:
       # in git) and verified against a pinned sha256. Source: the
       # selects-onnx Hugging Face repo, an FP16 conversion of
       # Megvii's official NAFNet-GoPro-width32 checkpoint (NAFNet
-      # code and weights ship under the repo's MIT licence; this
-      # repo is private and the build is for personal use).
+      # code and weights ship under the repo's MIT licence;
+      # attribution in THIRD_PARTY_NOTICES.md).
       # Verified locally before adoption: on a real photo with
       # motion blur 15, PSNR went 23.65 -> 30.01.
       - name: Fetch the NAFNet model into the app assets
@@ -156,7 +156,8 @@ jobs:
           enhance and mathematical deconvolution, all on device.
 
           ---
-          **Install:** download the APK below (Android 8.0+).
+          **Install:** download the APK below (Android 10+).
+          First launch asks you to accept the terms of use.
           Installs over v0.9.0 and newer; coming from v0.8.0 or
           older, uninstall once first. 100% offline, no INTERNET
           permission, originals never overwritten.

@@ -6,10 +6,9 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface"
     android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingTop="12dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="12dp">
+    android:paddingStart="@dimen/screen_padding"
+    android:paddingTop="@dimen/bar_padding"
+    android:paddingEnd="@dimen/screen_padding">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,9 +17,12 @@
         android:orientation="horizontal">
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
             android:text="Unblur Tool"
             android:textAppearance="?attr/textAppearanceHeadlineMedium"
             android:textColor="?attr/colorOnSurface" />
@@ -29,7 +31,7 @@
             android:id="@+id/offlinePill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="12dp"
             android:background="@drawable/bg_label_pill"
             android:paddingStart="10dp"
             android:paddingTop="4dp"
@@ -44,7 +46,7 @@
         android:id="@+id/previewBox"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="12dp"
         android:layout_weight="0.9"
         app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
         app:cardCornerRadius="16dp"
@@ -53,6 +55,7 @@
         app:strokeWidth="1dp">
 
         <FrameLayout
+            android:id="@+id/previewFrame"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
@@ -60,7 +63,9 @@
                 android:id="@+id/preview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Image preview. Tap to pick a photo, hold after processing to see the original"
+                android:clickable="true"
+                android:contentDescription="Tap to pick a photo"
+                android:focusable="true"
                 android:scaleType="fitCenter" />
 
             <LinearLayout
@@ -73,7 +78,7 @@
                 android:paddingStart="24dp"
                 android:paddingTop="20dp"
                 android:paddingEnd="24dp"
-                android:paddingBottom="16dp">
+                android:paddingBottom="20dp">
 
                 <ImageView
                     android:layout_width="48dp"
@@ -97,8 +102,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:minHeight="52dp"
-                    android:minWidth="220dp"
+                    android:gravity="top"
+                            android:minHeight="52dp"
+                            android:paddingTop="10dp"
+                    android:minWidth="200dp"
                     android:text="Try a sample photo" />
             </LinearLayout>
 
@@ -111,7 +118,9 @@
                 android:background="@drawable/bg_label_pill"
                 android:clickable="true"
                 android:focusable="true"
-                android:minHeight="40dp"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:minHeight="48dp"
                 android:paddingStart="14dp"
                 android:paddingTop="10dp"
                 android:paddingEnd="14dp"
@@ -120,17 +129,52 @@
                 android:textAppearance="?attr/textAppearanceLabelLarge"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progressBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="12dp"
+            android:max="100"
+            android:progress="0"
+            android:visibility="gone"
+            app:indicatorColor="?attr/colorPrimary"
+            app:trackColor="?attr/colorSurfaceVariant"
+            app:trackCornerRadius="4dp"
+            app:trackThickness="6dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/cancelButton"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="28dp"
+            android:minHeight="48dp"
+            android:text="Cancel"
+            android:visibility="gone"
+            app:cornerRadius="28dp"
+            app:icon="@drawable/ic_close"
+            app:iconGravity="textStart" />
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <FrameLayout
+        android:id="@+id/compareBox"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1.4"
+        android:visibility="gone">
 
     <LinearLayout
         android:id="@+id/compareRow"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="14dp"
-        android:layout_weight="1.4"
-        android:orientation="horizontal"
-        android:visibility="gone">
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="0dp"
@@ -212,32 +256,7 @@
             </FrameLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
-
-    <com.google.android.material.progressindicator.LinearProgressIndicator
-        android:id="@+id/progressBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:max="100"
-        android:progress="0"
-        android:visibility="gone"
-        app:indicatorColor="?attr/colorPrimary"
-        app:trackColor="?attr/colorSurfaceVariant"
-        app:trackCornerRadius="4dp"
-        app:trackThickness="6dp" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/cancelButton"
-        style="@style/Widget.Material3.Button.OutlinedButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:minHeight="48dp"
-        android:text="Cancel"
-        android:visibility="gone"
-        app:cornerRadius="28dp"
-        app:icon="@drawable/ic_close"
-        app:iconGravity="textStart" />
+    </FrameLayout>
 
     <ScrollView
         android:layout_width="match_parent"
@@ -261,7 +280,6 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
@@ -294,7 +312,9 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:checked="true"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="Enhance"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
@@ -302,7 +322,9 @@
                             android:id="@+id/methodClassical"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="Classical sharpen"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
@@ -310,7 +332,9 @@
                             android:id="@+id/methodMath"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="Mathematical deblur"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
@@ -318,7 +342,9 @@
                             android:id="@+id/methodDefocus"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="Defocus fix"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
@@ -326,7 +352,9 @@
                             android:id="@+id/methodAi"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="AI deblur, NAFNet"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
@@ -334,7 +362,9 @@
                             android:id="@+id/methodAiDefocus"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="AI defocus fix, Restormer"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
@@ -342,7 +372,9 @@
                             android:id="@+id/methodDefocusMax"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="AI defocus MAX"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
@@ -350,7 +382,9 @@
                             android:id="@+id/methodAiSharpen"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="top"
                             android:minHeight="52dp"
+                            android:paddingTop="10dp"
                             android:text="AI + sharpen"
                             android:textAppearance="?attr/textAppearanceBodyLarge" />
                     </RadioGroup>
@@ -358,7 +392,7 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="12dp"
                         android:layout_marginBottom="12dp"
                         android:background="?attr/colorOutlineVariant" />
 
@@ -366,13 +400,14 @@
                         android:id="@+id/methodDesc"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Fast detail boost for slight softness."
+                        android:text="Main mode, fully automatic."
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/adjustCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -400,8 +435,9 @@
                         android:id="@+id/strengthLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="12dp"
                         android:text="Strength: 1.0"
+                        android:visibility="gone"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -413,13 +449,14 @@
                         android:value="100"
                         android:valueFrom="0"
                         android:valueTo="300"
+                        android:visibility="gone"
                         app:labelBehavior="gone" />
 
                     <TextView
                         android:id="@+id/radiusLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="12dp"
                         android:text="Blur radius: 5.0"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant"
@@ -440,7 +477,7 @@
                         android:id="@+id/scaleLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="12dp"
                         android:text="Enhance scale (advanced)"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
@@ -497,7 +534,7 @@
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="5dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:enabled="false"
                     android:minHeight="48dp"
@@ -511,7 +548,7 @@
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
+                    android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:enabled="false"
                     android:minHeight="48dp"
@@ -529,7 +566,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:minHeight="48dp"
-                android:text="Privacy and open source licenses" />
+                android:text="Privacy and licences" />
         </LinearLayout>
     </ScrollView>
 
@@ -547,14 +584,13 @@
                 android:id="@+id/statusLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingStart="14dp"
+                android:paddingStart="16dp"
                 android:paddingTop="12dp"
-                android:paddingEnd="14dp"
+                android:paddingEnd="16dp"
                 android:paddingBottom="12dp"
                 android:accessibilityLiveRegion="polite"
                     android:ellipsize="end"
                     android:maxLines="3"
-                    android:text="Pick an image to start"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurface" />
         </com.google.android.material.card.MaterialCardView>
@@ -577,12 +613,11 @@
             android:id="@+id/processButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="5dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:enabled="false"
             android:minHeight="56dp"
             android:text="Enhance photo"
-            android:textSize="16sp"
             app:cornerRadius="28dp"
             app:icon="@drawable/ic_auto_fix"
             app:iconGravity="textStart" />
@@ -592,11 +627,10 @@
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
+            android:layout_marginStart="6dp"
             android:enabled="false"
             android:minHeight="56dp"
             android:text="Save"
-            android:textSize="16sp"
             app:cornerRadius="28dp"
             app:icon="@drawable/ic_save"
             app:iconGravity="textStart" />

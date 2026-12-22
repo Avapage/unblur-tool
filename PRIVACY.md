@@ -14,7 +14,7 @@ processed on your own device and never leave it.
 - **No INTERNET permission.** The app manifest declares no
   permissions at all, and the app contains no network code. It
   cannot upload anything, in airplane mode or otherwise.
-- **Photos you pick** are opened through the system photo picker,
+- **Photos you pick** are opened through the system document picker,
   which grants access to that one image only. The image is decoded
   and processed in memory on the device. EXIF orientation is read
   locally so rotated photos display and save upright.
@@ -28,7 +28,10 @@ processed on your own device and never leave it.
   sent to the model authors or to anyone else.
 - **No identifiers.** The app does not read device identifiers,
   contacts, location, or any other personal data, and stores no
-  user profile. Uninstalling the app removes it completely; saved
+  user profile. The only value stored on the device is your
+  acceptance of the terms of use, kept in app-private storage
+  with backup disabled. Uninstalling the app removes it
+  completely; saved
   result images remain in your gallery because they are your files.
 
 ## Python CLI
